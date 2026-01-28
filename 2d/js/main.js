@@ -1,8 +1,13 @@
 
 const spaceCanvas = document.getElementById('space-canvas');
 const spaceCtx = spaceCanvas.getContext('2d');
-const plotCanvas = document.getElementById('plot-canvas');
-const plotCtx = plotCanvas.getContext('2d');
+
+// Two plots now
+const plotXCanvas = document.getElementById('plot-x-canvas');
+const plotXCtx = plotXCanvas.getContext('2d');
+const plotYCanvas = document.getElementById('plot-y-canvas');
+const plotYCtx = plotYCanvas.getContext('2d');
+
 const velocityCanvas = document.getElementById('velocity-canvas');
 const velocityCtx = velocityCanvas.getContext('2d');
 const velocityContainer = document.getElementById('velocity-container');
@@ -11,24 +16,23 @@ const recordBtn = document.getElementById('record-button');
 const recordIcon = document.getElementById('record-icon');
 const clearBtn = document.getElementById('clear-button');
 const btnTrace = document.getElementById('btn-trace');
-const btnVelocity = document.getElementById('btn-velocity'); // New Icon Button
-const showBallOnPlotCheckbox = document.getElementById('show-ball-on-plot');
+const btnVelocity = document.getElementById('btn-velocity');
+const showBallOnPlotsCheckbox = document.getElementById('show-ball-on-plots'); 
+const showCoordinatesCheckbox = document.getElementById('show-coordinates');
 const btnTangent = document.getElementById('btn-tangent');
 const btnGrid = document.getElementById('btn-grid');
 const fullscreenBtn = document.getElementById('fullscreen-button');
 const fullscreenIcon = document.getElementById('fullscreen-icon');
 const rotateHint = document.getElementById('rotate-hint');
 const dismissRotateHintBtn = document.getElementById('dismiss-rotate-hint');
-const deleteRecBtn = document.getElementById('delete-recording-button'); // New
-const smoothingSlider = document.getElementById('smoothing-slider'); // New
-const smoothingValue = document.getElementById('smoothing-value'); // New
-const leftHandedToggle = document.getElementById('left-handed-toggle'); // New Toggle
+const deleteRecBtn = document.getElementById('delete-recording-button');
+const smoothingSlider = document.getElementById('smoothing-slider');
+const smoothingValue = document.getElementById('smoothing-value');
+const leftHandedToggle = document.getElementById('left-handed-toggle');
 const trackControls = document.getElementById('track-controls');
-let rawRecordings = []; // New
 
+let rawRecordings = [];
 
-
-// Playback UI
 // Playback UI
 const playbackOverlay = document.getElementById('playback-overlay');
 const playPauseBtn = document.getElementById('play-pause-button');
@@ -42,8 +46,6 @@ function togglePlaybackUI(show) {
         playIcon.innerText = 'play_arrow';
         playbackTime = 0;
         playbackTimeLabel.innerText = '0.0s';
-        
-        // Ensure velocity plot resizes correctly if shown
         if (settings.showVelocity) resize();
     } else {
         playbackOverlay.classList.add('hidden');
@@ -54,18 +56,13 @@ function togglePlaybackUI(show) {
 
 playPauseBtn.addEventListener('click', () => {
     if (selectedRecIndex === -1) return;
-    
     if (isPlaying) {
         isPlaying = false;
         playIcon.innerText = 'play_arrow';
     } else {
-        // ... Check end
         const rec = recordings[selectedRecIndex];
         const maxT = rec[rec.length-1].t;
-        if (playbackTime >= maxT) {
-            playbackTime = 0;
-        }
-        
+        if (playbackTime >= maxT) playbackTime = 0;
         isPlaying = true;
         playIcon.innerText = 'pause';
         lastFrameTime = Date.now();
@@ -80,15 +77,15 @@ const COL_BG = '#ffffff';
 const COL_AXIS = '#333333';
 const COL_GRID = '#e0e0e0';
 const COL_GRID_TEXT = '#888';
-
-// LocalStorage - save/load options
-const STORAGE_KEY = 'motus_options';
+const STORAGE_KEY = 'motus2d_options';
 
 // Settings state
 const settings = {
-    showTrace: false,
-    showBallOnPlot: false,
-    showTangents: false, // New setting
+    showTrace: true,
+    showBallOnPlots: false,
+    showCoordinates: false,
+    showVelocity: false,
+    showTangents: false,
     showGrid: true,
     leftHanded: false
 };
@@ -99,16 +96,23 @@ function updateButtonState(btn, active) {
 }
 
 function saveOptions() {
+
     const options = {
         showTrace: settings.showTrace,
-        showBallOnPlot: showBallOnPlotCheckbox.checked,
+        showBallOnPlots: showBallOnPlotsCheckbox.checked,
+        showCoordinates: showCoordinatesCheckbox.checked,
         showVelocity: settings.showVelocity,
         showTangents: settings.showTangents,
         showGrid: settings.showGrid,
         smoothing: parseInt(smoothingSlider.value, 10),
-        leftHanded: leftHandedToggle.checked
+        leftHanded: leftHandedToggle.checked,
+        recordings: recordings // Save recordings
     };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(options));
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(options));
+    } catch (e) {
+        console.warn('Failed to save options (quota?):', e);
+    }
 }
 
 function loadOptions() {
@@ -117,7 +121,9 @@ function loadOptions() {
         if (stored) {
             const options = JSON.parse(stored);
             if (typeof options.showTrace === 'boolean') settings.showTrace = options.showTrace;
-            if (typeof options.showBallOnPlot === 'boolean') showBallOnPlotCheckbox.checked = options.showBallOnPlot;
+            if (typeof options.showTrace === 'boolean') settings.showTrace = options.showTrace;
+            if (typeof options.showBallOnPlots === 'boolean') showBallOnPlotsCheckbox.checked = options.showBallOnPlots;
+            if (typeof options.showCoordinates === 'boolean') showCoordinatesCheckbox.checked = options.showCoordinates;
             if (typeof options.showVelocity === 'boolean') {
                 settings.showVelocity = options.showVelocity;
                 velocityContainer.style.display = options.showVelocity ? 'block' : 'none';
@@ -132,77 +138,94 @@ function loadOptions() {
                 leftHandedToggle.checked = options.leftHanded;
                 applyLeftHandedMode(options.leftHanded);
             }
+            if (Array.isArray(options.recordings)) {
+                // Restore recordings
+                recordings = options.recordings;
+                rawRecordings = [...recordings]; // Approximation
+                if (recordings.length > 0) {
+                     selectedRecIndex = recordings.length - 1;
+                     togglePlaybackUI(true);
+                     drawSpace();
+                     drawPlot(); // Will draw velocity too
+                }
+            }
         }
-        
-        // Update UI
         updateButtonState(btnTrace, settings.showTrace);
         updateButtonState(btnTangent, settings.showTangents);
         updateButtonState(btnGrid, settings.showGrid);
         updateButtonState(btnVelocity, settings.showVelocity);
     } catch (e) {
-        console.warn('Failed to load options from localStorage:', e);
+        console.warn('Failed to load options:', e);
     }
 }
 
 function applyLeftHandedMode(enabled) {
-    if (enabled) {
-        document.body.classList.add('left-handed');
-    } else {
-        document.body.classList.remove('left-handed');
+    if (enabled) document.body.classList.add('left-handed');
+    else document.body.classList.remove('left-handed');
+}
+
+// Smoothing default and Initialization
+if (!localStorage.getItem(STORAGE_KEY)) {
+    smoothingSlider.value = 5; 
+    smoothingValue.innerText = '5';
+} else if (localStorage.getItem(STORAGE_KEY)) {
+    const d = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (typeof d.smoothing === 'number') {
+       smoothingValue.innerText = d.smoothing;
     }
 }
 
-// Event Listeners for Icon Buttons
+// Ensure listener updates text
+smoothingSlider.addEventListener('input', () => {
+    smoothingValue.innerText = smoothingSlider.value;
+    saveOptions();
+});
+
+applyLeftHandedMode(leftHandedToggle.checked);
+
+// Event Listeners
 btnGrid.addEventListener('click', () => {
     settings.showGrid = !settings.showGrid;
     updateButtonState(btnGrid, settings.showGrid);
     saveOptions();
-    resize(); // Redraw
+    resize(); 
 });
-
 btnTrace.addEventListener('click', () => {
     settings.showTrace = !settings.showTrace;
     updateButtonState(btnTrace, settings.showTrace);
     saveOptions();
 });
-
 btnTangent.addEventListener('click', () => {
     settings.showTangents = !settings.showTangents;
     updateButtonState(btnTangent, settings.showTangents);
     saveOptions();
-    // Redraw required if hovering
-    if (isHoveringPlot && hoverTime !== null) requestAnimationFrame(drawPlot);
 });
-
-showBallOnPlotCheckbox.addEventListener('change', saveOptions);
-
+showBallOnPlotsCheckbox.addEventListener('change', saveOptions);
+showCoordinatesCheckbox.addEventListener('change', saveOptions);
 btnVelocity.addEventListener('click', () => {
     settings.showVelocity = !settings.showVelocity;
     updateButtonState(btnVelocity, settings.showVelocity);
-    
-    // Toggle container
     velocityContainer.style.display = settings.showVelocity ? 'block' : 'none';
-    
-    // Force reflow and resize
-    void velocityContainer.offsetHeight;
     requestAnimationFrame(resize);
-    
     saveOptions();
 });
-
 leftHandedToggle.addEventListener('change', () => {
     applyLeftHandedMode(leftHandedToggle.checked);
     saveOptions();
 });
 
-// Load options on startup
 loadOptions();
 
-// State
-let ballPos = 0.0; 
+// State (2D)
+let ballPos = { x: 0.0, y: 0.0 }; 
 let draggingPtrId = null; 
+// Lazy Brush State
+let brush = { x: 0.0, y: 0.0 };
+let pointerPos = { x: 0.0, y: 0.0 };
+let isDragging = false; 
+
 let isRecording = false;
-let recordings = []; 
+let recordings = []; // Array of arrays of {t, x, y}
 let currentRec = [];
 let recStartTime = 0;
 
@@ -212,495 +235,168 @@ let isPlaying = false;
 let playbackTime = 0.0;
 let lastFrameTime = 0;
 
-// Layout
-let isVertical = false;
+// Hover State
+let hoverTime = null; 
+let isHoveringAnyPlot = false; 
 
-// Hover State for plots - shared time for syncing between plots
-let hoverTime = null; // Hovered time value (null = not hovering)
-let isHoveringPlot = false; // True if hovering over position plot
-let isHoveringVelocity = false; // True if hovering over velocity plot
-
-// Network State
-let peer = null;
-let connections = []; // For Host: list of connected clients
-let conn = null;      // For Client: connection to host
-let isHost = false;
-let isClient = false;
-let myId = null;
-
-// Network UI Elements
-const btnSync = document.getElementById('btn-sync');
-const syncOverlay = document.getElementById('sync-overlay');
-const closeSyncBtn = document.getElementById('close-sync-btn');
-const hostIdDisplay = document.getElementById('host-id-display');
-const copyHostIdBtn = document.getElementById('copy-host-id-btn');
-const joinIdInput = document.getElementById('join-id-input');
-const joinBtn = document.getElementById('join-btn');
-const connectionStatus = document.getElementById('connection-status');
-const statusText = document.getElementById('status-text');
-const clientIndicator = document.getElementById('client-indicator');
-const disconnectBtn = document.getElementById('disconnect-btn');
-
-const messageOverlay = document.getElementById('message-overlay');
-const messageTitle = document.getElementById('message-title');
-const messageBody = document.getElementById('message-body');
-const messageCloseBtn = document.getElementById('message-close-btn');
-
-// Resize Observer
-const resizeObserver = new ResizeObserver(() => {
-    resize();
-});
+// Resize
+const resizeObserver = new ResizeObserver(() => resize());
 resizeObserver.observe(document.getElementById('main-container'));
 
 function resize() {
     const dpr = window.devicePixelRatio || 1;
     
-    // Space - use canvas's own rect for correct sizing
+    // Space
     const rect = spaceCanvas.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return;
-
-    spaceCanvas.width = rect.width * dpr;
-    spaceCanvas.height = rect.height * dpr;
-    spaceCtx.resetTransform();
-    spaceCtx.scale(dpr, dpr);
+    if (rect.width > 0 && rect.height > 0) {
+        spaceCanvas.width = rect.width * dpr;
+        spaceCanvas.height = rect.height * dpr;
+        spaceCtx.resetTransform();
+        spaceCtx.scale(dpr, dpr);
+    }
     
-    isVertical = rect.height > rect.width;
-    
-    // Handle vertical/portrait mode layout
     handleOrientationLayout();
 
-// ... Inside resize function
-    // Plot
-    const rectP = plotCanvas.parentElement.getBoundingClientRect();
-    plotCanvas.width = rectP.width * dpr;
-    plotCanvas.height = rectP.height * dpr;
-    plotCtx.resetTransform();
-    plotCtx.scale(dpr, dpr);
-    
-    // Velocity - only resize if visible
+    // Plots
+    resizePlotCanvas(plotXCanvas, dpr);
+    resizePlotCanvas(plotYCanvas, dpr);
     if (settings.showVelocity && velocityContainer.style.display !== 'none') {
-        const rectV = velocityCanvas.parentElement.getBoundingClientRect();
-        velocityCanvas.width = rectV.width * dpr;
-        velocityCanvas.height = rectV.height * dpr;
-        velocityCtx.resetTransform();
-        velocityCtx.scale(dpr, dpr);
+        resizePlotCanvas(velocityCanvas, dpr);
     }
 }
 
+function resizePlotCanvas(canvas, dpr) {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.resetTransform();
+        ctx.scale(dpr, dpr);
+    }
+}
+
+// Mobile Layout: Simplified to CSS-only where possible
 function handleOrientationLayout() {
-    const isPortrait = window.matchMedia('(orientation: portrait)').matches;
+    // We no longer move elements around via DOM manipulation to avoid the jumping issues.
+    // CSS media queries in style.css should handle positioning.
     
-    if (isPortrait) {
-        // Move record button and playback to track controls
-        recordBtn.classList.add('in-track');
-        playbackOverlay.classList.add('in-track');
-        
-        // Move elements to track controls directly
-        if (trackControls && recordBtn.parentElement !== trackControls) {
-            trackControls.appendChild(recordBtn);
-            trackControls.appendChild(playbackOverlay);
-        }
-    } else {
-        // Move back to section-track for landscape
-        recordBtn.classList.remove('in-track');
-        playbackOverlay.classList.remove('in-track');
-        
-        const sectionTrack = document.querySelector('.section-track');
-        if (sectionTrack && recordBtn.parentElement !== sectionTrack) {
-            // Insert at the beginning for left side positioning
-            sectionTrack.insertBefore(recordBtn, sectionTrack.firstChild);
-            // Playback overlay goes to plot section
-            const sectionPlot = document.querySelector('.section-plot');
-            if (sectionPlot) {
-                sectionPlot.appendChild(playbackOverlay);
-            }
-        }
-    }
+    // Just ensure the classes are correct if needed, but for now we do nothing.
+    // We kept the logic structure if we need specific JS sizing, but for button placement allow CSS.
 }
 
+// 2D Logic
+// 2D Logic
+let viewScale = 1;
+let visibleRange = { minX: -5, maxX: 5, minY: -5, maxY: 5 };
 
-
-// Save options when other controls change
-// Save options when other controls change
-smoothingSlider.addEventListener('change', saveOptions); // Save on release, not every input
-
-
-
-function drawVelocity() {
-    const w = velocityCanvas.width / window.devicePixelRatio;
-    const h = velocityCanvas.height / window.devicePixelRatio;
-    
-    velocityCtx.clearRect(0, 0, w, h);
-    
-    const padL = 40, padR = 20, padT = 20, padB = 25;
-    const plotW = w - padL - padR;
-    const plotH = h - padT - padB;
-    
-    let maxTime = 5;
-    let maxV = 2; // Default range +/- 2
-    
-    const allRecs = [...recordings];
-    if (isRecording) allRecs.push(currentRec);
-    
-    allRecs.forEach(rec => {
-        if (rec.length > 0 && rec[rec.length-1].t > maxTime)
-            maxTime = rec[rec.length-1].t;
-        
-        // Find max velocity using central difference with interval of 5
-        const velInterval = 5;
-        for(let i = velInterval; i < rec.length - velInterval; i++) {
-            const dx = rec[i + velInterval].x - rec[i - velInterval].x;
-            const dt = rec[i + velInterval].t - rec[i - velInterval].t;
-            const v = dt > 0 ? dx / dt : 0;
-            if (Math.abs(v) > maxV) maxV = Math.abs(v);
-        }
-    });
-
-    // Clamp maxV to reasonable limits to avoid flat lines or infinite zoom
-    if (maxV < 1) maxV = 1;
-    if (maxV > 20) maxV = 20; // Cap visual range
-    
-    // Axis Lines & Grid
-    // Y Axis (Velocity) - Symmetric around 0
-    velocityCtx.beginPath();
-    velocityCtx.strokeStyle = '#aaa';
-    velocityCtx.lineWidth = 2;
-    velocityCtx.moveTo(padL, padT);
-    velocityCtx.lineTo(padL, h - padB); // Y axis
-    
-    // Zero line
-    const zeroY = padT + plotH / 2;
-    velocityCtx.moveTo(padL, zeroY);
-    velocityCtx.lineTo(w - padR, zeroY);
-    
-    velocityCtx.stroke();
-    
-    // Labels for Y
-    velocityCtx.fillStyle = COL_GRID_TEXT;
-    velocityCtx.font = '10px Space Mono';
-    velocityCtx.textAlign = 'right';
-    velocityCtx.textBaseline = 'middle';
-    velocityCtx.fillText('0', padL - 6, zeroY);
-    velocityCtx.fillText(maxV.toFixed(1), padL - 6, padT);
-    velocityCtx.fillText((-maxV).toFixed(1), padL - 6, h - padB);
-
-    // X Axis same as plot
-    let tStep = 1;
-    if (maxTime > 10) tStep = 2;
-    if (maxTime > 30) tStep = 5;
-    
-    for (let t = 0; t <= Math.ceil(maxTime); t += tStep) {
-        if (t > maxTime) break;
-        const xx = padL + (t / maxTime) * plotW;
-        
-        velocityCtx.beginPath();
-        velocityCtx.strokeStyle = COL_GRID;
-        velocityCtx.lineWidth = 1;
-
-        if (settings.showGrid) {
-             velocityCtx.moveTo(xx, padT);
-             velocityCtx.lineTo(xx, h - padB);
-        } else {
-             velocityCtx.moveTo(xx, h - padB);
-             velocityCtx.lineTo(xx, h - padB - 5);
-        }
-        velocityCtx.stroke();
-        
-        velocityCtx.fillStyle = COL_GRID_TEXT;
-        velocityCtx.textAlign = 'center';
-        velocityCtx.textBaseline = 'top';
-        velocityCtx.fillText(t + 's', xx, h - padB + 5);
-    }
-    
-    // Draw V-Curves
-    allRecs.forEach((rec, idx) => {
-        if (rec.length < 2) return;
-        const isSel = (idx === selectedRecIndex);
-        const color = isSel ? COL_ACCENT : 'rgba(20, 132, 230, 0.3)';
-        const lw = isSel ? 2 : 1;
-        
-        velocityCtx.strokeStyle = color;
-        velocityCtx.lineWidth = lw;
-        velocityCtx.beginPath();
-        
-        
-        // Use central difference with wider interval for smoother velocity
-        // Interval = 5 points on each side (or as many as available)
-        const velInterval = 5;
-
-        // Start from first valid point
-        if (rec.length <= velInterval * 2) return; // Not enough points
-        
-        const start = getPt(rec, velInterval, velInterval, maxV, maxTime, plotW, plotH, h, padL, padB);
-        if(!start) return; // safety
-        
-        velocityCtx.moveTo(start.x, start.y);
-        for(let i = velInterval + 1; i < rec.length - velInterval; i++) {
-            const pt = getPt(rec, i, velInterval, maxV, maxTime, plotW, plotH, h, padL, padB);
-            velocityCtx.lineTo(pt.x, pt.y);
-        }
-        velocityCtx.stroke();
-    });
-    
-    // Playback marker on velocity
-    if ((isPlaying || selectedRecIndex !== -1) && playbackTime > 0) {
-        const xT = Math.round(padL + (playbackTime / maxTime) * plotW) + 0.5;
-        if (xT <= w - padR) {
-            velocityCtx.strokeStyle = COL_ACCENT_DARK;
-            velocityCtx.lineWidth = 1;
-            velocityCtx.setLineDash([4, 4]);
-            velocityCtx.beginPath();
-            velocityCtx.moveTo(xT, padT);
-            velocityCtx.lineTo(xT, h - padB);
-            velocityCtx.stroke();
-            velocityCtx.setLineDash([]);
-        }
-    }
-    
-    // Hover line and coordinates (synced with position plot)
-    if (hoverTime !== null && hoverTime >= 0 && hoverTime <= maxTime) {
-        const hoverX = padL + (hoverTime / maxTime) * plotW;
-        
-        // Draw dashed vertical line
-        velocityCtx.strokeStyle = '#666';
-        velocityCtx.lineWidth = 1;
-        velocityCtx.setLineDash([4, 4]);
-        velocityCtx.beginPath();
-        velocityCtx.moveTo(hoverX, padT);
-        velocityCtx.lineTo(hoverX, h - padB);
-        velocityCtx.stroke();
-        velocityCtx.setLineDash([]);
-        
-        // Snap to selected recording and show highlighted point
-        if (selectedRecIndex !== -1 && recordings[selectedRecIndex]) {
-            const rec = recordings[selectedRecIndex];
-            const velInterval = 5;
-            
-            // Only show blue dot if hoverTime is within the recording's time range
-            const recMinTime = rec[0].t;
-            const recMaxTime = rec[rec.length - 1].t;
-            const isInTimeRange = hoverTime >= recMinTime && hoverTime <= recMaxTime;
-            
-            // Find velocity at hover time (only if in range)
-            let velValue = null;
-            if (isInTimeRange) {
-                for (let i = velInterval; i < rec.length - velInterval; i++) {
-                    if (rec[i].t >= hoverTime) {
-                        const halfInt = Math.min(velInterval, i, rec.length - 1 - i);
-                        if (halfInt >= 1) {
-                            const dx = rec[i + halfInt].x - rec[i - halfInt].x;
-                            const dt = rec[i + halfInt].t - rec[i - halfInt].t;
-                            velValue = dt > 0 ? dx / dt : 0;
-                        }
-                        break;
-                    }
-                }
-            }
-            
-            if (velValue !== null) {
-                // Calculate Y position on the velocity graph
-                const norm = (velValue + maxV) / (2 * maxV);
-                const velY = (h - padB) - norm * plotH;
-                
-                // Draw highlighted point on the velocity curve
-                velocityCtx.beginPath();
-                velocityCtx.arc(hoverX, velY, 6, 0, Math.PI * 2);
-                velocityCtx.fillStyle = COL_ACCENT;
-                velocityCtx.fill();
-                velocityCtx.strokeStyle = '#fff';
-                velocityCtx.lineWidth = 2;
-                velocityCtx.stroke();
-                
-                // Draw coordinate label if hovering this plot
-                if (isHoveringVelocity) {
-                    const labelText = `t: ${hoverTime.toFixed(2)}s, v: ${velValue.toFixed(2)}`;
-                    
-                    velocityCtx.font = '11px Space Mono';
-                    const textWidth = velocityCtx.measureText(labelText).width;
-                    const labelX = Math.min(hoverX + 15, w - padR - textWidth - 5);
-                    const labelY = Math.max(velY - 15, padT + 15);
-                    
-                    velocityCtx.fillStyle = 'rgba(255, 255, 255, 0.95)';
-                    velocityCtx.fillRect(labelX - 4, labelY - 11, textWidth + 8, 16);
-                    
-                    velocityCtx.fillStyle = '#333';
-                    velocityCtx.textAlign = 'left';
-                    velocityCtx.textBaseline = 'middle';
-                    velocityCtx.fillText(labelText, labelX, labelY);
-                }
-            } else if (isHoveringVelocity) {
-                // Graph selected but pointer NOT in time range - show only time
-                const labelText = `t: ${hoverTime.toFixed(2)}s`;
-                
-                velocityCtx.font = '11px Space Mono';
-                const textWidth = velocityCtx.measureText(labelText).width;
-                const labelX = Math.min(hoverX + 8, w - padR - textWidth - 5);
-                const labelY = padT + 15;
-                
-                velocityCtx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-                velocityCtx.fillRect(labelX - 3, labelY - 11, textWidth + 6, 14);
-                
-                velocityCtx.fillStyle = '#333';
-                velocityCtx.textAlign = 'left';
-                velocityCtx.textBaseline = 'middle';
-                velocityCtx.fillText(labelText, labelX, labelY);
-            }
-        } else if (isHoveringVelocity) {
-            // No recording selected, just show time
-            const labelText = `t: ${hoverTime.toFixed(2)}s`;
-            
-            velocityCtx.font = '11px Space Mono';
-            const textWidth = velocityCtx.measureText(labelText).width;
-            const labelX = Math.min(hoverX + 8, w - padR - textWidth - 5);
-            const labelY = padT + 15;
-            
-            velocityCtx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-            velocityCtx.fillRect(labelX - 3, labelY - 11, textWidth + 6, 14);
-            
-            velocityCtx.fillStyle = '#333';
-            velocityCtx.textAlign = 'left';
-            velocityCtx.textBaseline = 'middle';
-            velocityCtx.fillText(labelText, labelX, labelY);
-        }
-    }
-}
-
-// Rotate Hint
-if (window.matchMedia("(max-width: 600px) and (orientation: portrait)").matches) {
-    rotateHint.classList.add('active');
-}
-dismissRotateHintBtn.addEventListener('click', () => {
-    rotateHint.classList.remove('active');
-    setTimeout(resize, 100);
-});
-
-// Coordinate Systems
 function valToSpace(val) {
     const w = spaceCanvas.width / window.devicePixelRatio;
     const h = spaceCanvas.height / window.devicePixelRatio;
-    // Dynamic padding - smaller for compact canvases
-    const paddingH = Math.min(30, h * 0.15);
-    const paddingW = Math.min(30, w * 0.1);
+    
+    // Scale: Fit [-5, 5] (10 units) into the *smaller* dimension.
+    // This ensures at least -5 to 5 is always visible.
+    const padding = 40;
+    const effectiveW = w - 2 * padding;
+    const effectiveH = h - 2 * padding;
+    const shortDim = Math.min(effectiveW, effectiveH);
+    
+    viewScale = shortDim / 10; // pixels per unit
+    
+    const centerX = w / 2;
+    const centerY = h / 2;
+    
+    // Update visible range for grid drawing
+    visibleRange.minX = -(centerX / viewScale);
+    visibleRange.maxX = (w - centerX) / viewScale;
+    visibleRange.minY = -(h - centerY) / viewScale; // Top is positive Y relative to center in screen coords? No.
+    // Screen Y increases down. CenterY - val.y * scale.
+    // val.y = (centerY - screenY) / scale.
+    // screenY = 0 => val.y = centerY/scale (Top limit)
+    // screenY = h => val.y = (centerY - h)/scale (Bottom limit)
+    visibleRange.maxY = centerY / viewScale;
+    visibleRange.minY = (centerY - h) / viewScale;
 
-    if (isVertical) {
-        const effectiveH = h - 2 * paddingH;
-        const norm = (val + 1) / 2; 
-        return { 
-            x: w / 2, 
-            y: h - paddingH - (norm * effectiveH) 
-        };
-    } else {
-        const effectiveW = w - 2 * paddingW;
-        const norm = (val + 1) / 2;
-        return { 
-            x: paddingW + norm * effectiveW, 
-            y: h / 2 
-        };
-    }
+    return {
+        x: centerX + val.x * viewScale,
+        y: centerY - val.y * viewScale
+    };
 }
 
 function spaceToVal(x, y) {
     const w = spaceCanvas.width / window.devicePixelRatio;
     const h = spaceCanvas.height / window.devicePixelRatio;
-    // Dynamic padding - smaller for compact canvases
-    const paddingH = Math.min(60, h * 0.15);
-    const paddingW = Math.min(60, w * 0.1);
     
-    if (isVertical) {
-        const effectiveH = h - 2 * paddingH;
-        let norm = (h - paddingH - y) / effectiveH;
-        return Math.max(0, Math.min(1, norm)) * 2 - 1;
-    } else {
-        const effectiveW = w - 2 * paddingW;
-        let norm = (x - paddingW) / effectiveW;
-        return Math.max(0, Math.min(1, norm)) * 2 - 1;
-    }
+    const centerX = w / 2;
+    const centerY = h / 2;
+    // viewScale calculated in valToSpace (or could be recalc here)
+    // Let's recalc to be stateless
+    const padding = 40;
+    const effectiveW = w - 2 * padding;
+    const effectiveH = h - 2 * padding;
+    const shortDim = Math.min(effectiveW, effectiveH);
+    const scale = shortDim / 10;
+    
+    let vx = (x - centerX) / scale;
+    let vy = (centerY - y) / scale;
+    
+    return { x: vx, y: vy };
 }
 
-
 spaceCanvas.addEventListener('pointerdown', (e) => {
-    if (isClient) return; // Block input if client
     if (draggingPtrId !== null || isPlaying) return; 
-    
     const rect = spaceCanvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
     
-    // Check if clicked near line
     const val = spaceToVal(x, y);
     const canvasPos = valToSpace(val);
     
-    // Distance check (vertical vs horizontal)
-    let dist;
-    if (isVertical) {
-        dist = Math.abs(x - canvasPos.x);
-    } else {
-        dist = Math.abs(y - canvasPos.y);
-    }
-    
-    if (dist < 30) { // Hit radius
+    // Check hit
+    const dist = Math.sqrt(Math.pow(x - canvasPos.x, 2) + Math.pow(y - canvasPos.y, 2));
+    if (dist < 50) {
+        // Dragging Ball
         draggingPtrId = e.pointerId;
         spaceCanvas.setPointerCapture(e.pointerId);
-        ballPos = val;
+        isDragging = true;
+        pointerPos = val;
+        
+        const smVal = parseInt(smoothingSlider.value, 10);
+        if (smVal === 0) {
+             brush = { ...val };
+             ballPos = { ...val };
+        } else {
+            brush = { ...val };
+            ballPos = { ...val };
+        }
+        selectedRecIndex = -1; // Deselect recording when interacting with ball
+        togglePlaybackUI(false);
         triggerHaptic('light');
     }
+    // We disable clicking on traces in the plane for selection as per user request
+    // "i can't click on previous recording on the plane because in makes the ball move, allow user to select recordings via the plots"
 });
 
 spaceCanvas.addEventListener('pointermove', (e) => {
-    if (isClient) return;
-    if (draggingPtrId !== null && e.pointerId === draggingPtrId) {
+    if (isDragging && e.pointerId === draggingPtrId) {
         const rect = spaceCanvas.getBoundingClientRect();
         const x = e.clientX - rect.left;
         const y = e.clientY - rect.top;
-        ballPos = spaceToVal(x, y);
+        pointerPos = spaceToVal(x, y);
     }
 });
 
-// Helper Functions for Velocity Calculation
-function calculateVelocity(rec, i, halfInterval) {
-    if (halfInterval < 1) return 0;
-    
-    // Boundary checks
-    if (i - halfInterval < 0 || i + halfInterval >= rec.length) return 0;
-
-    const iPrev = i - halfInterval;
-    const iNext = i + halfInterval;
-    const dx = rec[iNext].x - rec[iPrev].x;
-    const dt = rec[iNext].t - rec[iPrev].t;
-    return dt > 0 ? dx / dt : 0;
-}
-
-function getPt(rec, i, velInterval, maxV, maxTime, plotW, plotH, h, padL, padB) {
-    const halfInterval = Math.min(velInterval, i, rec.length - 1 - i);
-    const v = calculateVelocity(rec, i, halfInterval);
-    const norm = (v + maxV) / (2 * maxV);
-    return {
-        x: padL + (rec[i].t / maxTime) * plotW,
-        y: (h - padB) - norm * plotH
-    };
-}
-
 function endDrag(e) {
-    if (e.pointerId === draggingPtrId) draggingPtrId = null;
+    if (e.pointerId === draggingPtrId) {
+        draggingPtrId = null;
+        isDragging = false;
+    }
 }
 spaceCanvas.addEventListener('pointerup', endDrag);
 spaceCanvas.addEventListener('pointercancel', endDrag);
 
-// Haptic feedback helper
 function triggerHaptic(type = 'light') {
-    if ('vibrate' in navigator) {
-        switch(type) {
-            case 'light':
-                navigator.vibrate(10);
-                break;
-            case 'medium':
-                navigator.vibrate(25);
-                break;
-            case 'heavy':
-                navigator.vibrate([50, 30, 50]);
-                break;
-        }
-    }
+    if ('vibrate' in navigator) navigator.vibrate(type === 'heavy' ? [50,30,50] : (type === 'medium' ? 25 : 10));
 }
 
 // Recording
@@ -709,13 +405,9 @@ function startRecording() {
     isRecording = true;
     recStartTime = Date.now();
     currentRec = [];
-    
     recordBtn.classList.add('recording');
     recordIcon.innerText = 'stop_circle';
-    
-    // Haptic feedback on mobile
     triggerHaptic('medium');
-    
     selectedRecIndex = -1;
     togglePlaybackUI(false);
 }
@@ -723,267 +415,854 @@ function startRecording() {
 function stopRecording() {
     if (!isRecording) return;
     isRecording = false;
-    
-    // Haptic feedback on mobile
     triggerHaptic('heavy');
     
     if (currentRec.length > 1) {
-        // Save to raw
         rawRecordings.push(currentRec);
-        
-        // Apply current smoothing
-        const smVal = parseInt(smoothingSlider.value, 10);
-        // recordingSmoothingValues.push(smVal); // Removed
-        const smoothed = smoothRecording(currentRec, smVal);
-        recordings.push(smoothed);
-        
+        // Save AS IS. Smoothing is now applied in real-time to the ball motion.
+        // We do NO post-process smoothing.
+        recordings.push(currentRec);
         selectedRecIndex = recordings.length - 1;
         togglePlaybackUI(true);
+        
+        // Hide hint
+        const hint = document.getElementById('record-hint');
+        if (hint) hint.style.opacity = '0';
     }
     currentRec = [];
-    
     recordBtn.classList.remove('recording');
     recordIcon.innerText = 'fiber_manual_record';
 }
 
 function smoothRecording(rec, windowSize) {
-    if (windowSize <= 1 || rec.length < windowSize) return [...rec]; 
-    
-    // Simple Moving Average
+    if (windowSize <= 1 || rec.length < windowSize) return [...rec];
     const smoothed = [];
     for (let i = 0; i < rec.length; i++) {
-        let sum = 0;
-        let count = 0;
-        // Centered window preferable, or trailing? slider usually implies trailing in real-time but this is post-process. Centered is better for phase.
-        // Let's do centered: [i - w/2, i + w/2]
         const half = Math.floor(windowSize / 2);
         const start = Math.max(0, i - half);
         const end = Math.min(rec.length - 1, i + half);
-        
+        let sumX = 0, sumY = 0, count = 0;
         for (let j = start; j <= end; j++) {
-            sum += rec[j].x;
+            sumX += rec[j].x;
+            sumY += rec[j].y;
             count++;
         }
-        
-        smoothed.push({
-            t: rec[i].t,
-            x: sum / count
-        });
+        smoothed.push({ t: rec[i].t, x: sumX/count, y: sumY/count });
     }
     return smoothed;
 }
 
-// Slider Logic (Non-retroactive, local to current/selected)
-smoothingSlider.addEventListener('input', () => {
-    const val = parseInt(smoothingSlider.value, 10);
-    smoothingValue.innerText = val;
-    
-    // Only update the currently selected recording
-    if (selectedRecIndex !== -1 && rawRecordings[selectedRecIndex]) {
 
-        const smoothed = smoothRecording(rawRecordings[selectedRecIndex], val);
-        recordings[selectedRecIndex] = smoothed;
-        
-        requestAnimationFrame(() => {
-            drawSpace();
-            drawPlot();
-            if (settings.showVelocity) drawVelocity();
-        });
-    }
-});
 
-// Delete Logic
+// Removing old smoothing callback since we use real-time
+
+
 deleteRecBtn.addEventListener('click', () => {
     if (selectedRecIndex !== -1) {
         recordings.splice(selectedRecIndex, 1);
         rawRecordings.splice(selectedRecIndex, 1);
-
-        
         selectedRecIndex = -1;
         togglePlaybackUI(false);
-        
-        requestAnimationFrame(() => {
-            drawSpace();
-            drawPlot();
-            if (settings.showVelocity) drawVelocity();
-        });
+        drawSpace();
+        drawPlot();
     }
 });
 
 recordBtn.addEventListener('pointerdown', (e) => {
-    if (isClient) return; // Block recording if client
     startRecording();
     recordBtn.setPointerCapture(e.pointerId);
 });
 recordBtn.addEventListener('pointerup', stopRecording);
 recordBtn.addEventListener('pointercancel', stopRecording); 
 recordBtn.addEventListener('pointerleave', stopRecording);
+document.addEventListener('keydown', (e) => { if ((e.key === 'r' || e.key === 'R') && !e.repeat) startRecording(); });
+document.addEventListener('keyup', (e) => { if (e.key === 'r' || e.key === 'R') stopRecording(); });
 
-document.addEventListener('keydown', (e) => {
-    if ((e.key === 'r' || e.key === 'R') && !e.repeat) startRecording();
-});
-document.addEventListener('keyup', (e) => {
-    if (e.key === 'r' || e.key === 'R') stopRecording();
-});
+// Interactions for Plots (Generic)
+function setupPlotInteraction(canvas) {
+    const handler = (clientX) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = clientX - rect.left;
+        const w = canvas.width / window.devicePixelRatio;
+        const padL = 40, padR = 20;
+        const plotW = w - padL - padR;
+        
+        // Find maxTime
+        let maxTime = 5;
+        recordings.forEach(rec => {
+            if (rec.length > 0 && rec[rec.length-1].t > maxTime) maxTime = rec[rec.length-1].t;
+        });
+        
+        if (x >= padL && x <= w - padR) {
+            hoverTime = ((x - padL) / plotW) * maxTime;
+        } else {
+            hoverTime = null;
+        }
+        isHoveringAnyPlot = (hoverTime !== null);
+    };
 
-// Plot Hover Events - calculate shared time for syncing
-// Helper function to handle hover on plot canvas
-function handlePlotHover(clientX) {
-    const rect = plotCanvas.getBoundingClientRect();
-    const x = clientX - rect.left;
-    const w = plotCanvas.width / window.devicePixelRatio;
-    const padL = 40, padR = 20;
-    const plotW = w - padL - padR;
+    canvas.addEventListener('mousemove', (e) => handler(e.clientX));
+    canvas.addEventListener('mouseleave', () => { hoverTime = null; isHoveringAnyPlot = false; });
+    canvas.addEventListener('touchstart', (e) => { if (e.touches.length) handler(e.touches[0].clientX); }, {passive:true});
+    canvas.addEventListener('touchmove', (e) => { if (e.touches.length) handler(e.touches[0].clientX); }, {passive:true});
+    canvas.addEventListener('touchend', () => { setTimeout(() => { hoverTime=null; isHoveringAnyPlot=false; }, 1500); });
     
-    // Calculate max time from recordings
-    let maxTime = 5;
-    recordings.forEach(rec => {
-        if (rec.length > 0 && rec[rec.length-1].t > maxTime) maxTime = rec[rec.length-1].t;
+    // Click to seek
+    canvas.addEventListener('click', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const padL = 40;
+        const w = canvas.width / window.devicePixelRatio;
+        
+        let maxTime = 5;
+        recordings.forEach(rec => { if (rec.length > 0 && rec[rec.length-1].t > maxTime) maxTime = rec[rec.length-1].t; });
+        
+        if (x >= padL && x <= w - 20) {
+            const tClick = ((x - padL) / (w - padL - 20)) * maxTime;
+            playbackTime = tClick;
+            
+            // Find specific recording?
+            // If click is close to a curve value?
+            // We need to know which plot we are on (X, Y, or Velocity?)
+            // This handler is generic, but we can't easily access the specific plot's data (vals)
+            // UNLESS we pass 'getValue' to setupPlotInteraction? 
+            // Current arch: setupPlotInteraction uses generic callbacks.
+            
+            // Let's iterate all recordings and see which one has a value closest to the click Y at tClick?
+            // But we don't know if we are X or Y plot here.
+            
+            // We can infer canvas ID.
+            let getValue = null;
+            let rangeY = 5; // default +/- 5
+            
+            // Re-calculate range per plot logic to match drawing
+            let maxY = 5;
+            recordings.forEach(rec => { rec.forEach(p => { if(Math.abs(p.x)>maxY) maxY=Math.abs(p.x); if(Math.abs(p.y)>maxY) maxY=Math.abs(p.y); }); });
+            if (isRecording) currentRec.forEach(p => { if(Math.abs(p.x)>maxY) maxY=Math.abs(p.x); if(Math.abs(p.y)>maxY) maxY=Math.abs(p.y); });
+            maxY = Math.ceil(maxY * 1.1);
+            
+            if (canvas.id === 'plot-x-canvas') getValue = (p) => p.x;
+            if (canvas.id === 'plot-y-canvas') getValue = (p) => p.y;
+            
+            if (getValue) {
+                 const plotH = (canvas.height/window.devicePixelRatio) - 45; // approximates padT+padB
+                 // Reverse map click Y to value
+                 // y_screen = (h-padB) - norm * plotH
+                 // norm = ((h-padB) - y_click) / plotH
+                 // val = norm * 2*maxY - maxY
+                 
+                 const yClick = (e.clientY - rect.top);
+                 const hC = canvas.height/window.devicePixelRatio;
+                 const norm = ((hC - 25) - yClick) / ((hC - 45));
+                 const valClick = -maxY + norm * (2*maxY);
+
+                 let bestIdx = -1;
+                 let bestDiff = maxY * 0.2; // Threshold
+                 
+                 recordings.forEach((rec, i) => {
+                     const p = interpolatePos(rec, tClick);
+                     if (p) {
+                         const v = getValue(p);
+                         const diff = Math.abs(v - valClick);
+                         if (diff < bestDiff) {
+                             bestDiff = diff;
+                             bestIdx = i;
+                         }
+                     }
+                 });
+                 if (bestIdx !== -1) {
+                     selectedRecIndex = bestIdx;
+                 }
+            }
+            
+            togglePlaybackUI(true);
+            if (selectedRecIndex !== -1) {
+                 const val = interpolatePos(recordings[selectedRecIndex], playbackTime);
+                 if (val) ballPos = val;
+            }
+        }
     });
+}
+setupPlotInteraction(plotXCanvas);
+setupPlotInteraction(plotYCanvas);
+setupPlotInteraction(velocityCanvas);
+
+
+// Loop
+function loop() {
+    const now = Date.now();
+    const dt = (now - lastFrameTime) / 1000;
+    lastFrameTime = now;
     
-    if (x >= padL && x <= w - padR) {
-        hoverTime = ((x - padL) / plotW) * maxTime;
-    } else {
-        hoverTime = null;
-    }
-    isHoveringPlot = true;
-    isHoveringVelocity = false;
+    update(dt);
+    drawSpace();
+    
+    // Draw both plots
+    const showBall = settings.showBallOnPlot; 
+    // For plots, if showBall is true, we want to see the ball's current x or y value as a line or dot?
+    // We'll pass logic to drawSinglePlot
+    
+    drawSinglePlot(plotXCanvas, plotXCtx, (p) => p.x, 'X');
+    drawSinglePlot(plotYCanvas, plotYCtx, (p) => p.y, 'Y');
+    
+    if (settings.showVelocity) drawVelocity();
+    
+    requestAnimationFrame(loop);
 }
 
-// Helper function to handle hover on velocity canvas
-function handleVelocityHover(clientX) {
-    const rect = velocityCanvas.getBoundingClientRect();
-    const x = clientX - rect.left;
-    const w = velocityCanvas.width / window.devicePixelRatio;
-    const padL = 40, padR = 20;
-    const plotW = w - padL - padR;
-    
-    // Calculate max time from recordings
-    let maxTime = 5;
-    recordings.forEach(rec => {
-        if (rec.length > 0 && rec[rec.length-1].t > maxTime) maxTime = rec[rec.length-1].t;
-    });
-    
-    if (x >= padL && x <= w - padR) {
-        hoverTime = ((x - padL) / plotW) * maxTime;
-    } else {
-        hoverTime = null;
+function update(dt) {
+    // Lazy Brush Logic
+    if (isDragging) {
+        // pointerPos is target
+        // brush is current
+        // ballPos tracks brush
+        
+        const smVal = parseInt(smoothingSlider.value, 10);
+        // Map 0-20 slider to something physical?
+        // drawxy logic: if dist > radius, move. 
+        // Here, user said "smoothing slider tunes changes the smoothing radius (0 by default)"
+        
+        // Radius in value space [-1, 1]. A slider of 20 could mean radius 0.2?
+        const radius = smVal * 0.01; 
+        
+        const dx = pointerPos.x - brush.x;
+        const dy = pointerPos.y - brush.y;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        
+        if (smVal === 0) {
+            brush.x = pointerPos.x;
+            brush.y = pointerPos.y;
+        } else if (dist > radius) {
+            // Move brush towards pointer until dist == radius
+            // Vector pointing to pointer
+            const angle = Math.atan2(dy, dx);
+            const tx = pointerPos.x - Math.cos(angle) * radius;
+            const ty = pointerPos.y - Math.sin(angle) * radius;
+            
+            // Apply some friction/ease? User referenced drawxy lazy brush.
+            // drawxy: brush.x += (targetX - brush.x) * friction
+            const friction = 0.5; // Fixed for now
+            brush.x += (tx - brush.x) * friction;
+            brush.y += (ty - brush.y) * friction;
+        }
+        
+        ballPos.x = brush.x;
+        ballPos.y = brush.y;
     }
-    isHoveringPlot = false;
-    isHoveringVelocity = true;
+
+    if (isRecording) {
+        const t = (Date.now() - recStartTime) / 1000;
+        currentRec.push({ t: t, x: ballPos.x, y: ballPos.y });
+    } else if (isPlaying && selectedRecIndex !== -1) {
+        const rec = recordings[selectedRecIndex];
+        const maxT = rec[rec.length-1].t;
+        playbackTime += dt;
+        if (playbackTime > maxT) {
+            playbackTime = maxT;
+            isPlaying = false;
+            playIcon.innerText = 'play_arrow';
+        }
+        const val = interpolatePos(rec, playbackTime);
+        if (val) ballPos = val;
+        playbackTimeLabel.innerText = playbackTime.toFixed(1) + 's';
+    }
 }
 
-// Mouse events - plot canvas
-plotCanvas.addEventListener('mousemove', (e) => handlePlotHover(e.clientX));
-plotCanvas.addEventListener('mouseleave', () => {
-    hoverTime = null;
-    isHoveringPlot = false;
-});
-
-// Touch events - plot canvas
-plotCanvas.addEventListener('touchstart', (e) => {
-    if (e.touches.length === 1) {
-        handlePlotHover(e.touches[0].clientX);
-    }
-}, { passive: true });
-plotCanvas.addEventListener('touchmove', (e) => {
-    if (e.touches.length === 1) {
-        handlePlotHover(e.touches[0].clientX);
-    }
-}, { passive: true });
-plotCanvas.addEventListener('touchend', () => {
-    // Keep showing the last position for a moment on touch end
-    setTimeout(() => {
-        hoverTime = null;
-        isHoveringPlot = false;
-    }, 1500);
-});
-
-// Mouse events - velocity canvas
-velocityCanvas.addEventListener('mousemove', (e) => handleVelocityHover(e.clientX));
-velocityCanvas.addEventListener('mouseleave', () => {
-    hoverTime = null;
-    isHoveringVelocity = false;
-});
-
-// Touch events - velocity canvas
-velocityCanvas.addEventListener('touchstart', (e) => {
-    if (e.touches.length === 1) {
-        handleVelocityHover(e.touches[0].clientX);
-    }
-}, { passive: true });
-velocityCanvas.addEventListener('touchmove', (e) => {
-    if (e.touches.length === 1) {
-        handleVelocityHover(e.touches[0].clientX);
-    }
-}, { passive: true });
-velocityCanvas.addEventListener('touchend', () => {
-    // Keep showing the last position for a moment on touch end
-    setTimeout(() => {
-        hoverTime = null;
-        isHoveringVelocity = false;
-    }, 1500);
-});
-
-
-// Plot Interaction
-plotCanvas.addEventListener('click', (e) => {
-    const rect = plotCanvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+// Helpers
+function interpolatePos(rec, t) {
+    if (t <= rec[0].t) return { x: rec[0].x, y: rec[0].y };
+    if (t >= rec[rec.length-1].t) return { x: rec[rec.length-1].x, y: rec[rec.length-1].y };
     
-    resize();
+    // Binary search
+    let lo = 0, hi = rec.length - 1;
+    while (lo <= hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (rec[mid].t < t) lo = mid + 1;
+        else hi = mid - 1;
+    }
+    const idx = lo;
+    const p1 = rec[idx-1], p2 = rec[idx];
+    const range = p2.t - p1.t;
+    if (range === 0) return { x: p1.x, y: p1.y };
+    const frac = (t - p1.t) / range;
+    return {
+        x: p1.x + (p2.x - p1.x) * frac,
+        y: p1.y + (p2.y - p1.y) * frac
+    };
+}
+
+// Drawing Functions
+function drawSpace() {
+    const w = spaceCanvas.width / window.devicePixelRatio;
+    const h = spaceCanvas.height / window.devicePixelRatio;
+    spaceCtx.clearRect(0, 0, w, h);
     
-    const w = plotCanvas.width / window.devicePixelRatio;
-    const h = plotCanvas.height / window.devicePixelRatio;
-    const padL = 40, padR = 20, padT = 20, padB = 20;
+    const padding = 40;
+    
+    // Draw Grid
+    // Calculate range for grid (needed later for numbers too)
+    const startX = Math.floor(visibleRange.minX);
+    const endX = Math.ceil(visibleRange.maxX);
+    const startY = Math.floor(visibleRange.minY);
+    const endY = Math.ceil(visibleRange.maxY);
+
+    if (settings.showGrid) {
+        spaceCtx.strokeStyle = COL_GRID;
+        spaceCtx.lineWidth = 1;
+        
+        // Draw grid lines for full visible range
+
+        spaceCtx.lineWidth = 1;
+
+        // Vertical lines
+        for (let i = startX; i <= endX; i++) {
+            let p1 = valToSpace({x: i, y: visibleRange.minY});
+            let p2 = valToSpace({x: i, y: visibleRange.maxY});
+            spaceCtx.beginPath();
+            spaceCtx.moveTo(p1.x, p1.y); 
+            spaceCtx.lineTo(p2.x, p2.y);
+            spaceCtx.stroke();
+        }
+        
+        // Horizontal lines
+        for (let i = startY; i <= endY; i++) {
+            let p1 = valToSpace({x: visibleRange.minX, y: i});
+            let p2 = valToSpace({x: visibleRange.maxX, y: i});
+            spaceCtx.beginPath();
+            spaceCtx.moveTo(p1.x, p1.y); 
+            spaceCtx.lineTo(p2.x, p2.y);
+            spaceCtx.stroke();
+        }
+    }
+    
+    // Axes
+    const origin = valToSpace({x:0, y:0});
+    spaceCtx.strokeStyle = COL_AXIS;
+    spaceCtx.lineWidth = 2;
+    spaceCtx.beginPath();
+    spaceCtx.moveTo(padding, origin.y); spaceCtx.lineTo(w-padding, origin.y); // X axis
+    spaceCtx.moveTo(origin.x, padding); spaceCtx.lineTo(origin.x, h-padding); // Y axis
+    spaceCtx.stroke();
+    
+    // Trace
+    if (settings.showTrace) {
+        const drawTrace = (rec, isCurrent) => {
+            spaceCtx.lineWidth = 2;
+            spaceCtx.strokeStyle = isCurrent ? COL_ACCENT_DARK : 'rgba(20, 132, 230, 0.4)';
+            spaceCtx.beginPath();
+            if (rec.length > 0) {
+                const start = valToSpace(rec[0]);
+                spaceCtx.moveTo(start.x, start.y);
+                for (let i=1; i<rec.length; i++) {
+                    const p = valToSpace(rec[i]);
+                    spaceCtx.lineTo(p.x, p.y);
+                }
+            }
+            spaceCtx.stroke();
+            
+            // Sampled Points
+            spaceCtx.fillStyle = 'lightblue'; // Light blue dots
+            const step = Math.max(1, Math.floor(rec.length / 50)); // Limit points
+            const showCoords = showCoordinatesCheckbox.checked;
+            
+            for (let i=0; i<rec.length; i+=step) {
+                const ptVal = rec[i];
+                const p = valToSpace(ptVal);
+                spaceCtx.beginPath(); 
+                spaceCtx.arc(p.x, p.y, 2, 0, Math.PI*2); 
+                spaceCtx.fill();
+                
+                if (showCoords) {
+                    spaceCtx.fillStyle = '#666';
+                    spaceCtx.font = '9px monospace';
+                    spaceCtx.textAlign = 'center';
+                    spaceCtx.textBaseline = 'bottom';
+                    spaceCtx.fillText(`(${ptVal.x.toFixed(1)}, ${ptVal.y.toFixed(1)})`, p.x, p.y - 4);
+                    spaceCtx.fillStyle = 'lightblue';
+                }
+            }
+        };
+        
+        if (selectedRecIndex !== -1) drawTrace(recordings[selectedRecIndex], false);
+        if (isRecording) drawTrace(currentRec, true);
+    }
+    
+    // Ghost Ball on Hover (Always active if hovering plots)
+    if (hoverTime !== null && selectedRecIndex !== -1) {
+        const rec = recordings[selectedRecIndex];
+        const pGhost = interpolatePos(rec, hoverTime);
+        if (pGhost) {
+            const screenP = valToSpace(pGhost);
+            spaceCtx.globalAlpha = 0.5;
+            spaceCtx.beginPath();
+            spaceCtx.arc(screenP.x, screenP.y, 16, 0, Math.PI*2);
+            spaceCtx.fillStyle = COL_ACCENT; 
+            spaceCtx.fill();
+            spaceCtx.strokeStyle = '#fff';
+            spaceCtx.lineWidth = 3;
+            spaceCtx.stroke();
+            spaceCtx.globalAlpha = 1.0;
+        }
+    }
+    
+    // Faint trace of previous recordings
+    recordings.forEach((rec, idx) => {
+        if (idx !== selectedRecIndex) {
+            spaceCtx.beginPath();
+            spaceCtx.strokeStyle = 'rgba(20, 132, 230, 0.1)';
+            spaceCtx.lineWidth = 1;
+            if (rec.length > 0) {
+                 const start = valToSpace(rec[0]);
+                 spaceCtx.moveTo(start.x, start.y);
+                 for (let i=1; i<rec.length; i++) {
+                     const p = valToSpace(rec[i]);
+                     spaceCtx.lineTo(p.x, p.y);
+                 }
+            }
+            spaceCtx.stroke();
+        }
+    });
+
+    // Ball
+    const pos = valToSpace(ballPos);
+    spaceCtx.beginPath();
+    spaceCtx.arc(pos.x, pos.y, 16, 0, Math.PI * 2);
+    spaceCtx.fillStyle = COL_ACCENT; 
+    spaceCtx.fill();
+    spaceCtx.strokeStyle = '#fff';
+    spaceCtx.lineWidth = 3;
+    spaceCtx.stroke();
+    
+        // Grid Numbers 
+        spaceCtx.fillStyle = COL_GRID_TEXT;
+        spaceCtx.textAlign = 'right';
+        spaceCtx.textBaseline = 'middle';
+        
+        for (let i = startY; i <= endY; i++) {
+            if (i === 0) continue; 
+            const p = valToSpace({x: 0, y: i});
+            // Ensure label is within canvas
+            if (p.y > 10 && p.y < h - 10)
+                spaceCtx.fillText(i, w/2 - 6, p.y);
+        }
+        
+        spaceCtx.textAlign = 'center';
+        spaceCtx.textBaseline = 'top';
+        for (let i = startX; i <= endX; i++) {
+            if (i === 0) continue;
+            const p = valToSpace({x: i, y: 0});
+            if (p.x > 10 && p.x < w - 10)
+                spaceCtx.fillText(i, p.x, h/2 + 6);
+        }
+}
+
+function drawSinglePlot(canvas, ctx, getValue, axisName) {
+    const w = canvas.width / window.devicePixelRatio;
+    const h = canvas.height / window.devicePixelRatio;
+    ctx.clearRect(0, 0, w, h);
+    
+    const padL = 40, padR = 20, padT = 20, padB = 25;
     const plotW = w - padL - padR;
     const plotH = h - padT - padB;
     
     let maxTime = 5;
-    recordings.forEach(rec => {
-        if (rec.length > 0 && rec[rec.length-1].t > maxTime) maxTime = rec[rec.length-1].t;
+    const allRecs = [...recordings];
+    if (isRecording) allRecs.push(currentRec);
+    allRecs.forEach(rec => { if (rec.length > 0 && rec[rec.length-1].t > maxTime) maxTime = rec[rec.length-1].t; });
+    
+    // Draw Grid/Axes
+    // Auto-Scale Logic
+    let maxY = 5;
+    allRecs.forEach(rec => {
+        rec.forEach(p => {
+             const val = Math.abs(getValue(p));
+             if (val > maxY) maxY = val;
+        });
     });
+    // Add 10% padding and round up
+    maxY = Math.ceil(maxY * 1.1);
     
-    const tClick = ((x - padL) / plotW) * maxTime;
-    const valClick = 1 - 2 * ((y - padT) / plotH);
+    // Draw Grid/Axes
+    // Y Axis (Value -maxY to maxY)
+    ctx.strokeStyle = '#f0f0f0';
+    ctx.lineWidth = 1;
     
-    if (x < padL || x > w - padR || y < padT || y > h - padB) {
-        selectedRecIndex = -1;
-        togglePlaybackUI(false);
-        return;
+    for(let val = -maxY; val <= maxY; val++) {
+         const norm = (val + maxY) / (2 * maxY);
+         const y = (h - padB) - norm * plotH;
+         
+         ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w-padR, y); ctx.stroke();
+         ctx.fillStyle = COL_GRID_TEXT; ctx.font = '10px Space Mono'; ctx.textAlign = 'right';
+         ctx.fillText(val, padL - 5, y);
     }
-
-    let closestIdx = -1;
-    let minDiff = 0.3; 
     
-    recordings.forEach((rec, idx) => {
-        const valAtT = interpolateX(rec, tClick);
-        if (valAtT !== null) {
-            const diff = Math.abs(valAtT - valClick);
-            if (diff < minDiff) {
-                minDiff = diff;
-                closestIdx = idx;
+    // X Axis (Time)
+    let tStep = maxTime > 30 ? 5 : (maxTime > 10 ? 2 : 1);
+    for (let t=0; t<=Math.ceil(maxTime); t+=tStep) {
+        if (t > maxTime) break;
+        const x = padL + (t/maxTime) * plotW;
+        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, h-padB); ctx.stroke();
+        ctx.fillStyle = COL_GRID_TEXT; ctx.textAlign='center'; ctx.textBaseline='top';
+        ctx.fillText(t+'s', x, h-padB+5);
+    }
+    
+    // Draw Data
+    const drawCurve = (rec, color, lw) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        if (rec.length === 0) return;
+        
+        const getPt = (i) => {
+            const val = getValue(rec[i]);
+            // Normalize val (-maxY to maxY) -> 0 to 1
+            const norm = (val + maxY) / (2 * maxY);
+            return {
+                x: padL + (rec[i].t / maxTime) * plotW,
+                y: (h - padB) - norm * plotH
+            };
+        };
+        
+        let p = getPt(0);
+        ctx.moveTo(p.x, p.y);
+        for(let i=1; i<rec.length; i++) {
+             p = getPt(i);
+             ctx.lineTo(p.x, p.y);
+        }
+        ctx.stroke();
+    };
+    
+    recordings.forEach((rec, i) => {
+        const isSel = i === selectedRecIndex;
+        drawCurve(rec, isSel ? COL_ACCENT : 'rgba(20, 132, 230, 0.3)', isSel ? 2 : 1);
+    });
+    if (isRecording) drawCurve(currentRec, COL_ACCENT_DARK, 2);
+    
+    // Playhead & Ball on Curve (Always during playback)
+    if ((isPlaying || selectedRecIndex !== -1) && playbackTime >= 0) { // >= 0
+        const x = padL + (playbackTime / maxTime) * plotW;
+        if (x <= w - padR) { // includes edge
+            ctx.strokeStyle = COL_ACCENT_DARK;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, h-padB); ctx.stroke();
+            ctx.setLineDash([]);
+            
+            // Draw Ball on Curve
+            if (selectedRecIndex !== -1) {
+                 const p = interpolatePos(recordings[selectedRecIndex], playbackTime);
+                 if (p) {
+                     const val = getValue(p);
+                     if (Math.abs(val) <= maxY * 1.5) {
+                         const norm = (val + maxY) / (2 * maxY);
+                         const y = (h - padB) - norm * plotH;
+                         ctx.fillStyle = COL_ACCENT;
+                         ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI*2); ctx.fill();
+                         
+                         // Tangent at playback position
+                         if (settings.showTangents && isPlaying) {
+                             const rec = recordings[selectedRecIndex];
+                             const t0 = Math.max(0, playbackTime - 0.1);
+                             const t1 = Math.min(rec[rec.length-1].t, playbackTime + 0.1);
+                             const p0 = interpolatePos(rec, t0);
+                             const p1 = interpolatePos(rec, t1);
+                             
+                             if (p0 && p1 && Math.abs(t1 - t0) > 0.001) {
+                                 const v0 = getValue(p0);
+                                 const v1 = getValue(p1);
+                                 const dv = v1 - v0;
+                                 const dt = t1 - t0;
+                                 const slopeVal = dv / dt;
+                                 
+                                  const scaleY = plotH / (2*maxY);
+                                  const scaleX = plotW / maxTime;
+                                  const slopeScreen = (-slopeVal * scaleY) / scaleX;
+                                  const ang = Math.atan(slopeScreen);
+                                  
+                                  ctx.strokeStyle = '#000000';
+                                  ctx.lineWidth = 2;
+                                  ctx.beginPath(); 
+                                  const len = 20;
+                                  ctx.moveTo(x - len*Math.cos(ang), y - len*Math.sin(ang));
+                                  ctx.lineTo(x + len*Math.cos(ang), y + len*Math.sin(ang));
+                                  ctx.stroke();
+                                  
+                                  // Label
+                                  ctx.fillStyle = '#000000';
+                                  ctx.font = '12px Space Mono'; 
+                                  ctx.textAlign = 'left';
+                                  ctx.fillText(`v = ${slopeVal.toFixed(2)}`, x + 10, y);
+                             }
+                         }
+                     }
+                 }
             }
         }
-    });
-    
-    if (closestIdx !== -1) {
-        selectedRecIndex = closestIdx;
-        
-        // Update smoothing slider to show this recording's value
-        // const recSmoothing = recordingSmoothingValues[closestIdx] || 0;
-        const recSmoothing = 0; // Placeholder to avoid ReferenceError
-        smoothingSlider.value = recSmoothing;
-        smoothingValue.innerText = recSmoothing;
-        
-        togglePlaybackUI(true);
-    } else {
-        selectedRecIndex = -1;
-        togglePlaybackUI(false);
     }
-});
 
+    // Axis Marker (Linked to current Ball Position)
+    // Always visible if toggle is on
+    if (settings.showBallOnPlots) {
+         const val = getValue(ballPos); 
+         // Check if within visible range
+         if (Math.abs(val) <= maxY * 1.5) {
+             const norm = (val + maxY) / (2 * maxY);
+             const y = (h - padB) - norm * plotH;
+             
+             // Ball on Vertical Axis
+             ctx.fillStyle = COL_ACCENT_DARK;
+             ctx.beginPath(); ctx.arc(padL, y, 4, 0, Math.PI*2); ctx.fill();
+         }
+    }
+    
+    // Hover
+    if (hoverTime !== null && hoverTime >= 0 && hoverTime <= maxTime) {
+        const hx = padL + (hoverTime / maxTime) * plotW;
+        // Don't draw vertical line if not dragging/hovering specifically? 
+        // User wants "vertical dotted line" so keep it.
+        ctx.strokeStyle = '#666'; ctx.setLineDash([2,2]); 
+        ctx.beginPath(); ctx.moveTo(hx, padT); ctx.lineTo(hx, h-padB); ctx.stroke(); ctx.setLineDash([]);
+        
+        // Move text to right of line
+        ctx.fillStyle = '#333'; ctx.textAlign = 'left';
+        ctx.fillText(hoverTime.toFixed(2)+'s', hx + 4, padT+10);
+        
+        if (selectedRecIndex !== -1) {
+            const rec = recordings[selectedRecIndex];
+            const p = interpolatePos(rec, hoverTime); 
+            // Only strictly valid if within time range, but standard interpolate clamps, which is fine
+            if (p) {
+                const val = getValue(p);
+                 const norm = (val + maxY) / (2 * maxY);
+                 const y = (h - padB) - norm * plotH;
+                 
+                 ctx.strokeStyle = COL_ACCENT;
+                 ctx.lineWidth = 1;
+                 ctx.beginPath(); ctx.arc(hx, y, 5, 0, Math.PI*2); ctx.stroke();
+                 
+                 // Tangent?
+                 if (settings.showTangents) {
+                     // Calc slope
+                     // numerical diff
+                     // Use a slightly larger delta for stability? 0.1 is fine.
+                     const t0 = Math.max(0, hoverTime - 0.1);
+                     const t1 = Math.min(rec[rec.length-1].t, hoverTime + 0.1);
+                     
+                     const p0 = interpolatePos(rec, t0);
+                     const p1 = interpolatePos(rec, t1);
+                     
+                     if (p0 && p1 && Math.abs(t1 - t0) > 0.001) {
+                         const v0 = getValue(p0);
+                         const v1 = getValue(p1);
+                         const dv = v1 - v0;
+                         const dt = t1 - t0;
+                         const slopeVal = dv / dt;
+                         
+                          // Slope in screen space
+                          // y = (h - padB) - ((val + maxY) / (2*maxY)) * plotH
+                          // dy_screen = - ( dVal / (2*maxY) ) * plotH
+                          // dx_screen = ( dt / maxTime ) * plotW
+                          
+                          // slopeScreen = dy_screen / dx_screen
+                          // = ( -dVal * plotH / (2*maxY) ) / ( dt * plotW / maxTime )
+                          // = - (dVal/dt) * (plotH * maxTime) / (2*maxY * plotW)
+                          // = - slopeVal * (plotH * maxTime) / (2*maxY * plotW)
+                          
+                          const scaleY = plotH / (2*maxY);
+                          const scaleX = plotW / maxTime;
+                          const slopeScreen = (-slopeVal * scaleY) / scaleX;
+                          
+                          const ang = Math.atan(slopeScreen);
+                          
+                          ctx.strokeStyle = '#000000'; // Black for tangent visibility
+                          ctx.lineWidth = 2;
+                          ctx.beginPath(); 
+                          // Draw a line of length 40 centered at point
+                          const len = 20;
+                          ctx.moveTo(hx - len*Math.cos(ang), y - len*Math.sin(ang));
+                          ctx.lineTo(hx + len*Math.cos(ang), y + len*Math.sin(ang));
+                          ctx.stroke();
+                          
+                          // Display slope v = ...
+                          ctx.textAlign = 'left';
+                          ctx.fillText(`v = ${slopeVal.toFixed(2)}`, hx + 10, y);
+                     }
+                 }
+            }
+        }
+    }
+}
+
+function drawVelocity() {
+    // Calculates Speed (Magnitude)
+    const w = velocityCanvas.width / window.devicePixelRatio;
+    const h = velocityCanvas.height / window.devicePixelRatio;
+    velocityCtx.clearRect(0,0,w,h);
+    
+    const padL = 40, padR = 20, padT = 20, padB = 25;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    
+    let maxTime = 5;
+    const allRecs = [...recordings];
+    if (isRecording) allRecs.push(currentRec);
+    allRecs.forEach(rec => { if (rec.length > 0 && rec[rec.length-1].t > maxTime) maxTime = rec[rec.length-1].t; });
+
+    // Auto-scale Velocity
+    let maxV = 10;
+    allRecs.forEach(rec => {
+        const stride = 5;
+        for(let i=stride; i<rec.length-stride; i++) {
+             const dt = rec[i+stride].t - rec[i-stride].t;
+             if(dt>0.0001) {
+                 const vx = (rec[i+stride].x - rec[i-stride].x) / dt;
+                 const vy = (rec[i+stride].y - rec[i-stride].y) / dt;
+                 if(Math.abs(vx) > maxV) maxV = Math.abs(vx);
+                 if(Math.abs(vy) > maxV) maxV = Math.abs(vy);
+             }
+        }
+    });
+    maxV = Math.ceil(maxV * 1.1);
+    
+    // Draw Axis (0 to maxV replaced by grid below)
+    velocityCtx.strokeStyle = '#aaa';
+    velocityCtx.beginPath();
+    velocityCtx.moveTo(padL, h-padB); velocityCtx.lineTo(padL, padT);
+    velocityCtx.stroke();
+
+    const drawCurve = (rec, color_x, color_y, isSel) => {
+        if (rec.length < 10) return;
+        
+        const stride = 5; 
+        
+        const pathX = new Path2D();
+        const pathY = new Path2D();
+        let started = false;
+        
+        for(let i=stride; i<rec.length-stride; i++) {
+             const p_prev = rec[i-stride];
+             const p_next = rec[i+stride];
+             const dt = p_next.t - p_prev.t;
+             
+             if (dt <= 0.0001) continue;
+             
+             const vx = (p_next.x - p_prev.x) / dt;
+             const vy = (p_next.y - p_prev.y) / dt;
+             
+             const x = padL + (rec[i].t / maxTime) * plotW;
+             
+             const mapV = (v) => (h - padB) - ((v + maxV) / (2*maxV)) * plotH;
+             
+             if (!started) {
+                 pathX.moveTo(x, mapV(vx));
+                 pathY.moveTo(x, mapV(vy));
+                 started = true;
+             } else {
+                 pathX.lineTo(x, mapV(vx));
+                 pathY.lineTo(x, mapV(vy));
+             }
+        }
+        
+        velocityCtx.lineWidth = isSel ? 2 : 1;
+        velocityCtx.strokeStyle = color_x; 
+        velocityCtx.stroke(pathX);
+        
+        velocityCtx.strokeStyle = color_y; 
+        velocityCtx.stroke(pathY);
+    };
+    
+    // Axis Numbers - -maxV to maxV
+    velocityCtx.fillStyle = COL_GRID_TEXT; 
+    velocityCtx.font = '10px Space Mono';
+    velocityCtx.textAlign = 'right'; velocityCtx.textBaseline = 'middle';
+    
+    // Axis Numbers - Dynamic Steps
+    velocityCtx.fillStyle = COL_GRID_TEXT; 
+    velocityCtx.font = '10px Space Mono';
+    velocityCtx.textAlign = 'right'; velocityCtx.textBaseline = 'middle';
+    
+    // Choose step size: 1, 2, 5, 10...
+    let step = 1;
+    if (maxV > 10) step = 2;
+    if (maxV > 20) step = 5;
+    if (maxV > 50) step = 10;
+    
+    for(let val = -maxV; val <= maxV; val+=1) { // Iterate by 1 to check modulo
+        if (Math.abs(val) % step !== 0 && val !== -maxV && val !== maxV) continue;
+        
+        // Ensure we don't draw outside if step makes us exceed slightly (loop condition handles it mostly)
+        const y = (h - padB) - ((val + maxV) / (2*maxV)) * plotH;
+        velocityCtx.fillText(val, padL - 5, y);
+        velocityCtx.beginPath();
+        velocityCtx.strokeStyle = (val===0) ? '#aaa' : '#eee';
+        velocityCtx.moveTo(padL, y); velocityCtx.lineTo(w-padR, y); velocityCtx.stroke();
+    }
+    
+    // X Axis (Time) for Velocity
+    let tStep = maxTime > 30 ? 5 : (maxTime > 10 ? 2 : 1);
+    for (let t=0; t<=Math.ceil(maxTime); t+=tStep) {
+        if (t > maxTime) break;
+        const x = padL + (t/maxTime) * plotW;
+        velocityCtx.beginPath(); velocityCtx.moveTo(x, padT); velocityCtx.lineTo(x, h-padB); velocityCtx.stroke();
+        velocityCtx.fillStyle = COL_GRID_TEXT; velocityCtx.textAlign='center'; velocityCtx.textBaseline='top';
+        velocityCtx.fillText(t+'s', x, h-padB+5);
+    }
+    
+    recordings.forEach((rec, i) => {
+        const isSel = i === selectedRecIndex;
+        // X = Blue (Accent), Y = Black (#000) instead of Orange as requested
+        const a = isSel ? 1 : 0.2;
+        drawCurve(rec, `rgba(20, 132, 230, ${a})`, `rgba(0, 0, 0, ${a})`, isSel);
+    });
+    if (isRecording) drawCurve(currentRec, COL_ACCENT_DARK, '#000000', true);
+    
+    
+    // Intersections/Cursor on Velocity Plot
+    if (hoverTime !== null && hoverTime >= 0 && hoverTime <= maxTime) {
+         const hx = padL + (hoverTime / maxTime) * plotW;
+         
+         // Vertical Dotted Line
+         velocityCtx.strokeStyle = '#666'; velocityCtx.setLineDash([2,2]); 
+         velocityCtx.beginPath(); velocityCtx.moveTo(hx, padT); velocityCtx.lineTo(hx, h-padB); velocityCtx.stroke(); velocityCtx.setLineDash([]);
+         
+         // Time Text
+         velocityCtx.fillStyle = '#333'; velocityCtx.textAlign = 'left'; velocityCtx.font = '10px Roboto';
+         velocityCtx.fillText(hoverTime.toFixed(2)+'s', hx + 4, padT + 5); 
+         
+         if (selectedRecIndex !== -1) {
+             const rec = recordings[selectedRecIndex];
+             // Need velocity at hoverTime
+             // Numerical diff +/- 0.1
+             const t0 = Math.max(0, hoverTime - 0.1);
+             const t1 = Math.min(rec[rec.length-1].t, hoverTime + 0.1);
+             const p0 = interpolatePos(rec, t0);
+             const p1 = interpolatePos(rec, t1);
+             
+             if (p0 && p1 && Math.abs(t1-t0) > 0.001) {
+                 const dt = t1 - t0;
+                 const vx = (p1.x - p0.x) / dt;
+                 const vy = (p1.y - p0.y) / dt;
+                 
+                 const mapV = (v) => (h - padB) - ((v + maxV) / (2*maxV)) * plotH;
+                 
+                 // Draw dots
+                 const yx = mapV(vx);
+                 velocityCtx.fillStyle = COL_ACCENT; 
+                 velocityCtx.beginPath(); velocityCtx.arc(hx, yx, 4, 0, Math.PI*2); velocityCtx.fill();
+                 
+                 const yy = mapV(vy);
+                 velocityCtx.fillStyle = '#000000';
+                 velocityCtx.beginPath(); velocityCtx.arc(hx, yy, 4, 0, Math.PI*2); velocityCtx.fill();
+                 
+                 // Optional: Text values
+                 velocityCtx.textAlign = 'left'; velocityCtx.font = '10px Roboto';
+                 velocityCtx.fillStyle = COL_ACCENT; velocityCtx.fillText(vx.toFixed(2), hx + 5, yx);
+                 velocityCtx.fillStyle = '#000000'; velocityCtx.fillText(vy.toFixed(2), hx + 5, yy);
+             }
+         }
+    }
+}
+
+// Fullscreen
 fullscreenBtn.addEventListener('click', () => {
     if (!document.fullscreenElement) {
         document.documentElement.requestFullscreen();
@@ -1004,723 +1283,7 @@ clearBtn.addEventListener('click', () => {
     isRecording = false;
 });
 
-// Network Logic
-function generateShortId() {
-    // Generate 5-character string (e.g., "K9X2B")
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // No I, 1, O, 0 to avoid confusion
-    let result = '';
-    for (let i = 0; i < 5; i++) {
-        result += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    return result;
-}
-
-function initPeer() {
-    if (peer) return; // Already initialized
-    
-    authPeer(generateShortId());
-}
-
-function authPeer(customId) {
-    // Try to claim a short ID
-    peer = new Peer(customId); 
-    
-    peer.on('open', (id) => {
-        myId = id;
-        hostIdDisplay.innerText = id;
-        isHost = true; 
-        statusText.innerText = 'Ready to Host';
-        // Make sure connection status is clear unless error
-        if (connectionStatus.innerText.includes('Error')) {
-             connectionStatus.classList.add('hidden');
-        }
-    });
-    
-    peer.on('connection', (c) => {
-        if (!isHost) { c.close(); return; }
-        connections.push(c);
-        setupConnection(c);
-        broadcastState();
-    });
-    
-    peer.on('error', (err) => {
-        if (err.type === 'unavailable-id') {
-            // ID conflict, try again automatically
-            console.log('ID taken, retrying...');
-            peer.destroy();
-            peer = null;
-            authPeer(generateShortId());
-        } else {
-            console.error('PeerJS Error:', err);
-            statusText.innerText = 'Error: ' + err.type;
-            connectionStatus.classList.remove('hidden');
-        }
-    });
-}
-
-function setupConnection(c) {
-    c.on('data', (data) => {
-        // handle incoming data if needed (e.g. client requests?)
-        // Currently architecture is Host -> Client one way for state.
-        if (isHost) return; 
-        
-        // Client Handling
-        if (data.type === 'sync_state') {
-            ballPos = data.x;
-            
-            // Detect recording stop (falling edge) to save data
-            if (isRecording && !data.isRec) {
-                if (currentRec.length > 0) {
-                   rawRecordings.push(currentRec);
-                    const smVal = parseInt(smoothingSlider.value, 10);
-                    const smoothed = smoothRecording(currentRec, smVal);
-                    recordings.push(smoothed);
-                }
-                currentRec = [];
-            }
-
-            isRecording = data.isRec;
-            
-            if (isRecording) {
-                 // For trace visualization on client
-                 if (currentRec.length === 0 || data.t > currentRec[currentRec.length-1].t) {
-                     currentRec.push({ t: data.t, x: data.x });
-                 }
-            } else {
-                currentRec = [];
-            }
-        }
-    });
-    
-    c.on('open', () => {
-        if (isClient) {
-            statusText.innerText = "Connected!";
-            setTimeout(() => {
-                syncOverlay.classList.add('hidden');
-                clientIndicator.classList.remove('hidden');
-                spaceCanvas.style.opacity = '0.5'; // Visual cue for disabled
-                recordBtn.style.opacity = '0.5';
-                recordBtn.style.pointerEvents = 'none';
-            }, 1000);
-        }
-    });
-    
-    c.on('close', () => {
-        // Handle disconnect
-        if (isClient) {
-            cleanupNetwork();
-            showMessage('Disconnected', 'The connection to the Host was lost.');
-        } else {
-            // Remove from connections list
-            connections = connections.filter(conn => conn !== c);
-        }
-    });
-}
-
-function connectToHost(hostId) {
-    if (!peer) initPeer();
-    
-    // Simple state switch
-    isHost = false;
-    isClient = true;
-    
-    connectionStatus.classList.remove('hidden');
-    statusText.innerText = "Connecting...";
-    
-    conn = peer.connect(hostId);
-    setupConnection(conn);
-}
-
-function broadcastState() {
-    if (!isHost || connections.length === 0) return;
-    
-    const packet = {
-        type: 'sync_state',
-        t: (Date.now() - recStartTime) / 1000, // Sync current recording time if valid
-        x: ballPos,
-        isRec: isRecording
-    };
-    
-    connections.forEach(c => {
-        if (c.open) c.send(packet);
-    });
-}
-
-function cleanupNetwork() {
-    if (peer) {
-        peer.destroy();
-        peer = null;
-    }
-    connections = [];
-    conn = null;
-    isHost = false;
-    isClient = false;
-    clientIndicator.classList.add('hidden');
-    hostIdDisplay.innerText = '...';
-    
-    // Close overlay on disconnect
-    syncOverlay.classList.add('hidden'); 
-    
-    // Reset Client UI overrides
-    spaceCanvas.style.opacity = '1';
-    recordBtn.style.opacity = '1';
-    recordBtn.style.pointerEvents = 'auto';
-}
-
-function showMessage(title, body) {
-    messageTitle.innerText = title;
-    messageBody.innerText = body;
-    messageOverlay.classList.remove('hidden');
-}
-
-messageCloseBtn.addEventListener('click', () => {
-    messageOverlay.classList.add('hidden');
-});
-
-// Network UI Event Listeners
-btnSync.addEventListener('click', () => {
-    syncOverlay.classList.remove('hidden');
-    if (!peer) initPeer();
-});
-
-closeSyncBtn.addEventListener('click', () => {
-    syncOverlay.classList.add('hidden');
-});
-
-copyHostIdBtn.addEventListener('click', () => {
-    if (myId) {
-        navigator.clipboard.writeText(myId);
-        const originalIcon = copyHostIdBtn.querySelector('span').innerText;
-        copyHostIdBtn.querySelector('span').innerText = 'check';
-        setTimeout(() => {
-            copyHostIdBtn.querySelector('span').innerText = originalIcon;
-        }, 1500);
-    }
-});
-
-joinBtn.addEventListener('click', () => {
-    const id = joinIdInput.value.trim();
-    if (id) {
-        connectToHost(id);
-    }
-});
-
-disconnectBtn.addEventListener('click', () => {
-    cleanupNetwork();
-});
-
-// Loop
-function loop() {
-    const now = Date.now();
-    const dt = (now - lastFrameTime) / 1000;
-    lastFrameTime = now;
-    
-    update(dt);
-    drawSpace();
-    drawPlot();
-    if (settings.showVelocity) drawVelocity();
-    
-    if (isHost) broadcastState();
-    
-    requestAnimationFrame(loop);
-}
-
-function update(dt) {
-    if (isRecording && !isClient) {
-        const t = (Date.now() - recStartTime) / 1000;
-        currentRec.push({ t: t, x: ballPos });
-    } else if (isPlaying && selectedRecIndex !== -1) {
-        const rec = recordings[selectedRecIndex];
-        const maxT = rec[rec.length-1].t;
-        
-        playbackTime += dt;
-        if (playbackTime > maxT) {
-            playbackTime = maxT;
-            isPlaying = false;
-            playIcon.innerText = 'play_arrow';
-        }
-        
-        const val = interpolateX(rec, playbackTime);
-        if (val !== null) ballPos = val;
-        
-        playbackTimeLabel.innerText = playbackTime.toFixed(1) + 's';
-    }
-}
-
-function drawSpace() {
-    const w = spaceCanvas.width / window.devicePixelRatio;
-    const h = spaceCanvas.height / window.devicePixelRatio;
-    
-    spaceCtx.clearRect(0, 0, w, h);
-    
-    // Dynamic padding - smaller for compact canvases
-    const paddingH = Math.min(30, h * 0.15);
-    const paddingW = Math.min(30, w * 0.1);
-    
-    spaceCtx.strokeStyle = COL_AXIS;
-    spaceCtx.lineWidth = 2;
-    spaceCtx.lineCap = 'round';
-    spaceCtx.beginPath();
-    
-    let pStart, pEnd;
-    if (isVertical) {
-        pStart = {x: w/2, y: paddingH};
-        pEnd = {x: w/2, y: h - paddingH};
-    } else {
-        pStart = {x: paddingW, y: h/2};
-        pEnd = {x: w - paddingW, y: h/2};
-    }
-    
-    spaceCtx.moveTo(pStart.x, pStart.y);
-    spaceCtx.lineTo(pEnd.x, pEnd.y);
-    spaceCtx.stroke();
-    
-    // Notches logic
-    spaceCtx.fillStyle = COL_AXIS;
-    spaceCtx.font = '12px Space Mono';
-    
-    // Base notches
-    const mainNotches = [-1, -0.5, 0, 0.5, 1];
-    
-    // Extra notches if grid shown
-    const allNotches = settings.showGrid ? 
-        // Generates -1, -0.9, ... 1.0 (step 0.1)
-        Array.from({length: 21}, (_, i) => -1 + i * 0.1) 
-        : mainNotches;
-
-    allNotches.forEach(val => {
-        val = Math.round(val * 10) / 10; // Avoid float errors
-        const pos = valToSpace(val);
-        const isMain = mainNotches.includes(val);
-        
-        // Skip non-main if !showGrid (handled by list definition)
-        // But if showGrid is true, we want to visually distinguish main vs sub
-        
-        spaceCtx.beginPath();
-        
-        const tickLen = isMain ? 10 : 5;
-        spaceCtx.lineWidth = isMain ? 2 : 1;
-        spaceCtx.strokeStyle = isMain ? COL_AXIS : '#999';
-
-        if (isVertical) {
-            spaceCtx.moveTo(pos.x - tickLen, pos.y);
-            spaceCtx.lineTo(pos.x + tickLen, pos.y);
-            
-            // Labels only for main or all? "display time notches... and add MORE notches on position... maket these ... toggable"
-            // Usually main labels always shown. Sub labels optional or omitted to avoid clutter.
-            if (isMain) {
-                spaceCtx.textAlign = 'right';
-                spaceCtx.textBaseline = 'middle';
-                spaceCtx.fillStyle = COL_AXIS;
-                spaceCtx.fillText(val.toFixed(1), pos.x - 15, pos.y);
-            }
-        } else {
-            spaceCtx.moveTo(pos.x, pos.y - tickLen);
-            spaceCtx.lineTo(pos.x, pos.y + tickLen);
-            
-            if (isMain) {
-                spaceCtx.textAlign = 'center';
-                spaceCtx.textBaseline = 'bottom';
-                spaceCtx.fillStyle = COL_AXIS;
-                spaceCtx.fillText(val.toFixed(1), pos.x, pos.y - 15);
-            }
-        }
-        spaceCtx.stroke();
-    });
-    
-    // Trace (Previous Recordings)
-    if (settings.showTrace && selectedRecIndex !== -1) {
-        const rec = recordings[selectedRecIndex];
-        const maxT = rec[rec.length-1].t;
-        
-        for (let t = 0; t <= maxT; t += TRACE_INTERVAL_MS/1000) {
-            const val = interpolateX(rec, t);
-            if (val !== null) {
-                const pos = valToSpace(val);
-                const progress = t / maxT; 
-                const lightness = 75 - (progress * 75); 
-                spaceCtx.fillStyle = `hsl(210, 10%, ${lightness}%)`; 
-                spaceCtx.beginPath();
-                spaceCtx.arc(pos.x, pos.y, 4, 0, Math.PI * 2);
-                spaceCtx.fill();
-            }
-        }
-    }
-
-    // Real-time Trace (Current Recording)
-    if (settings.showTrace && isRecording && currentRec.length > 0) {
-        const maxT = currentRec[currentRec.length-1].t;
-        
-        // Sample points at regular intervals for consistent look
-        // We can just iterate through currentRec since it's discrete points, 
-        // but sampling by time is cleaner if frame rate varies.
-        // For performance/simplicity in real-time, just iterating works well enough 
-        // if we skip points closer than TRACE_INTERVAL_MS.
-        
-        let lastTraceTime = -1;
-        
-        currentRec.forEach(pt => {
-             if (pt.t - lastTraceTime >= TRACE_INTERVAL_MS/1000) {
-                const pos = valToSpace(pt.x);
-                // Use a simpler fixed style for real-time or fade based on time relative to now?
-                // Fading relative to now (newest = dark) matches the playback style
-                
-                const age = maxT - pt.t; // 0 = newest
-                // Let's fade out over 5 seconds or just show all like playback? 
-                // Playback shows full path. Let's show full path.
-                
-                // Construct progress for coloring
-                // In playback: lightness = 75 - (progress * 75) => starts light, ends dark (newest)
-                const progress = pt.t / Math.max(0.1, maxT);
-                const lightness = 75 - (progress * 75);
-                
-                spaceCtx.fillStyle = `hsl(210, 10%, ${lightness}%)`; 
-                spaceCtx.beginPath();
-                spaceCtx.arc(pos.x, pos.y, 4, 0, Math.PI * 2);
-                spaceCtx.fill();
-                
-                lastTraceTime = pt.t;
-             }
-        });
-    }
-    
-    // Ball
-    const pos = valToSpace(ballPos);
-    spaceCtx.shadowColor = "rgba(0,0,0,0.2)";
-    spaceCtx.shadowBlur = 10;
-    spaceCtx.shadowOffsetY = 4;
-    spaceCtx.beginPath();
-    spaceCtx.arc(pos.x, pos.y, 16, 0, Math.PI * 2);
-    spaceCtx.fillStyle = COL_ACCENT; 
-    spaceCtx.fill();
-    spaceCtx.shadowColor = "transparent";
-    spaceCtx.shadowBlur = 0;
-    spaceCtx.shadowOffsetY = 0;
-    spaceCtx.strokeStyle = '#fff';
-    spaceCtx.lineWidth = 3;
-    spaceCtx.stroke();
-}
-
-function drawPlot() {
-    const w = plotCanvas.width / window.devicePixelRatio;
-    const h = plotCanvas.height / window.devicePixelRatio;
-    
-    plotCtx.clearRect(0, 0, w, h);
-    
-    const padL = 40, padR = 20, padT = 20, padB = 25; // More bottom padding for time labels
-    const plotW = w - padL - padR;
-    const plotH = h - padT - padB;
-    
-    let maxTime = 5;
-    const allRecs = [...recordings];
-    if (isRecording) allRecs.push(currentRec);
-    
-    allRecs.forEach(rec => {
-        if (rec.length > 0 && rec[rec.length-1].t > maxTime)
-            maxTime = rec[rec.length-1].t;
-    });
-    
-    // Y Axis Notches (Position)
-    // Toggled extra notches
-    const mainY = [-1, -0.5, 0, 0.5, 1];
-    const ticksY = settings.showGrid ? 
-        Array.from({length: 9}, (_, i) => -1 + i * 0.25) // Every 0.25
-        : mainY;
-
-    ticksY.forEach(val => {
-        val = Math.round(val * 100) / 100;
-        const norm = (val + 1) / 2;
-        const yy = (h - padB) - (norm * plotH);
-        
-        plotCtx.beginPath();
-        plotCtx.strokeStyle = mainY.includes(val) ? COL_GRID : '#f0f0f0';
-        plotCtx.lineWidth = 1;
-        plotCtx.moveTo(padL, yy);
-        plotCtx.lineTo(w - padR, yy);
-        plotCtx.stroke();
-        
-        // Labels for main only to avoid crowding
-        if (mainY.includes(val)) {
-            plotCtx.fillStyle = COL_GRID_TEXT;
-            plotCtx.font = '10px Space Mono';
-            plotCtx.textAlign = 'right';
-            plotCtx.textBaseline = 'middle';
-            plotCtx.fillText(val.toFixed(1), padL - 6, yy);
-        }
-    });
-    
-    // X Axis Notches (Time) - NEW
-    // Adaptive step based on maxTime
-    let tStep = 1;
-    if (maxTime > 10) tStep = 2;
-    if (maxTime > 30) tStep = 5;
-    
-    for (let t = 0; t <= Math.ceil(maxTime); t += tStep) {
-        if (t > maxTime) break;
-        const xx = padL + (t / maxTime) * plotW;
-        
-        plotCtx.beginPath();
-        plotCtx.strokeStyle = COL_GRID;
-        plotCtx.lineWidth = 1;
-        // Grid line or just notch? "display time notches... on the plot" usually implies grid or ticks
-        // Let's do ticks on bottom axis primarily, maybe full grid line if grid toggled?
-        // Let's do full grid lines for time if grid is on, otherwise ticks.
-        
-        if (settings.showGrid) {
-             plotCtx.moveTo(xx, padT);
-             plotCtx.lineTo(xx, h - padB);
-        } else {
-             plotCtx.moveTo(xx, h - padB);
-             plotCtx.lineTo(xx, h - padB - 5);
-        }
-        plotCtx.stroke();
-        
-        // Label
-        plotCtx.fillStyle = COL_GRID_TEXT;
-        plotCtx.font = '10px Space Mono';
-        plotCtx.textAlign = 'center';
-        plotCtx.textBaseline = 'top';
-        plotCtx.fillText(t + 's', xx, h - padB + 5);
-    }
-    
-    // Axis Lines
-    plotCtx.beginPath();
-    plotCtx.strokeStyle = '#aaa'; 
-    plotCtx.lineWidth = 2; // Slightly thicker
-    // Y-axis line
-    plotCtx.moveTo(padL, h - padB);
-    plotCtx.lineTo(padL, padT);
-    // X-axis line
-    plotCtx.moveTo(padL, h - padB);
-    plotCtx.lineTo(w - padR, h - padB);
-    plotCtx.stroke();
-    
-    // Curves
-    recordings.forEach((rec, idx) => {
-        const isSel = (idx === selectedRecIndex);
-        let color, lw;
-        if (isSel) {
-            color = COL_ACCENT; 
-            lw = 3;
-        } else {
-            color = 'rgba(20, 132, 230, 0.3)'; 
-            lw = 2;
-        }
-        drawCurve(rec, maxTime, color, lw, plotW, plotH, padL, padB, h);
-    });
-    
-    if (isRecording && currentRec.length > 0) {
-        drawCurve(currentRec, maxTime, COL_ACCENT_DARK, 3, plotW, plotH, padL, padB, h);
-    }
-    
-    if ((isPlaying || selectedRecIndex !== -1) && playbackTime > 0) {
-        const xT = Math.round(padL + (playbackTime / maxTime) * plotW) + 0.5; // Snap to pixel
-        if (xT <= w - padR) {
-            plotCtx.strokeStyle = COL_ACCENT_DARK;
-            plotCtx.lineWidth = 1;
-            plotCtx.setLineDash([4, 4]);
-            plotCtx.beginPath();
-            plotCtx.moveTo(xT, padT);
-            plotCtx.lineTo(xT, h - padB);
-            plotCtx.stroke();
-            plotCtx.setLineDash([]);
-        }
-    }
-    
-    // Hover line and coordinates (synced with velocity plot)
-    if (hoverTime !== null && hoverTime >= 0 && hoverTime <= maxTime) {
-        const hoverX = padL + (hoverTime / maxTime) * plotW;
-        
-        // Draw dashed vertical line
-        plotCtx.strokeStyle = '#666';
-        plotCtx.lineWidth = 1;
-        plotCtx.setLineDash([4, 4]);
-        plotCtx.beginPath();
-        plotCtx.moveTo(hoverX, padT);
-        plotCtx.lineTo(hoverX, h - padB);
-        plotCtx.stroke();
-        plotCtx.setLineDash([]);
-        
-        // Snap to selected recording and show enhanced info
-        if (selectedRecIndex !== -1 && recordings[selectedRecIndex]) {
-            const rec = recordings[selectedRecIndex];
-            
-            // Check if hoverTime is within the recording's time range
-            const recMinTime = rec[0].t;
-            const recMaxTime = rec[rec.length - 1].t;
-            const isInTimeRange = hoverTime >= recMinTime && hoverTime <= recMaxTime;
-            
-            // Only get position value if in time range
-            const posValue = isInTimeRange ? interpolateX(rec, hoverTime) : null;
-            
-            if (posValue !== null) {
-                // Calculate Y position on the graph
-                const posY = (h - padB) - ((posValue + 1) / 2) * plotH;
-                
-                // Draw highlighted point on the curve (only if in time range)
-                plotCtx.beginPath();
-                plotCtx.arc(hoverX, posY, 6, 0, Math.PI * 2);
-                plotCtx.fillStyle = COL_ACCENT;
-                plotCtx.fill();
-                plotCtx.strokeStyle = '#fff';
-                plotCtx.lineWidth = 2;
-                plotCtx.stroke();
-                
-                // Calculate velocity/slope using central difference
-                const velInterval = 5;
-                let velocity = null;
-                for (let i = velInterval; i < rec.length - velInterval; i++) {
-                    if (rec[i].t >= hoverTime) {
-                        const halfInt = Math.min(velInterval, i, rec.length - 1 - i);
-                        if (halfInt >= 1) {
-                            const dx = rec[i + halfInt].x - rec[i - halfInt].x;
-                            const dt = rec[i + halfInt].t - rec[i - halfInt].t;
-                            velocity = dt > 0 ? dx / dt : 0;
-                        }
-                        break;
-                    }
-                }
-                
-                // Draw tangent line if hovering this plot AND enabled
-                if (settings.showTangents && isHoveringPlot && velocity !== null) {
-                    const tangentLen = 50; // length in pixels on each side
-                    // Slope in screen coordinates: dY/dX = (velocity * plotH / 2) / (plotW / maxTime)
-                    const screenSlope = -(velocity * (plotH / 2)) / (plotW / maxTime);
-                    const angle = Math.atan(screenSlope);
-                    
-                    plotCtx.beginPath();
-                    plotCtx.strokeStyle = COL_ACCENT;
-                    plotCtx.lineWidth = 2;
-                    plotCtx.moveTo(hoverX - tangentLen * Math.cos(angle), posY - tangentLen * Math.sin(angle));
-                    plotCtx.lineTo(hoverX + tangentLen * Math.cos(angle), posY + tangentLen * Math.sin(angle));
-                    plotCtx.stroke();
-                }
-                
-                // Draw coordinate label with slope (full info when in range)
-                if (isHoveringPlot) {
-                    let labelText;
-                    if (settings.showTangents && velocity !== null) {
-                        labelText = `t: ${hoverTime.toFixed(2)}s, x: ${posValue.toFixed(2)}, v: ${velocity.toFixed(2)}`;
-                    } else {
-                        labelText = `t: ${hoverTime.toFixed(2)}s, x: ${posValue.toFixed(2)}`;
-                    }
-                    
-                    plotCtx.font = '11px Space Mono';
-                    const textWidth = plotCtx.measureText(labelText).width;
-                    const labelX = Math.min(hoverX + 15, w - padR - textWidth - 5);
-                    const labelY = Math.max(posY - 15, padT + 15);
-                    
-                    // Background for readability
-                    plotCtx.fillStyle = 'rgba(255, 255, 255, 0.95)';
-                    plotCtx.fillRect(labelX - 4, labelY - 11, textWidth + 8, 16);
-                    
-                    plotCtx.fillStyle = '#333';
-                    plotCtx.textAlign = 'left';
-                    plotCtx.textBaseline = 'middle';
-                    plotCtx.fillText(labelText, labelX, labelY);
-                }
-            } else if (isHoveringPlot) {
-                // Graph selected but pointer NOT in time range - show only time
-                const labelText = `t: ${hoverTime.toFixed(2)}s`;
-                
-                plotCtx.font = '11px Space Mono';
-                const textWidth = plotCtx.measureText(labelText).width;
-                const labelX = Math.min(hoverX + 8, w - padR - textWidth - 5);
-                const labelY = padT + 15;
-                
-                plotCtx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-                plotCtx.fillRect(labelX - 3, labelY - 11, textWidth + 6, 14);
-                
-                plotCtx.fillStyle = '#333';
-                plotCtx.textAlign = 'left';
-                plotCtx.textBaseline = 'middle';
-                plotCtx.fillText(labelText, labelX, labelY);
-            }
-        } else if (isHoveringPlot) {
-            // No recording selected, just show time
-            const labelText = `t: ${hoverTime.toFixed(2)}s`;
-            
-            plotCtx.font = '11px Space Mono';
-            const textWidth = plotCtx.measureText(labelText).width;
-            const labelX = Math.min(hoverX + 8, w - padR - textWidth - 5);
-            const labelY = padT + 15;
-            
-            plotCtx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-            plotCtx.fillRect(labelX - 3, labelY - 11, textWidth + 6, 14);
-            
-            plotCtx.fillStyle = '#333';
-            plotCtx.textAlign = 'left';
-            plotCtx.textBaseline = 'middle';
-            plotCtx.fillText(labelText, labelX, labelY);
-        }
-    }
-    
-    // Draw ball position on Y-axis if enabled
-    if (showBallOnPlotCheckbox.checked) {
-        const ballY = (h - padB) - ((ballPos + 1) / 2) * plotH;
-        
-        // Draw ball marker on Y-axis
-        plotCtx.beginPath();
-        plotCtx.arc(padL, ballY, 8, 0, Math.PI * 2);
-        plotCtx.fillStyle = COL_ACCENT;
-        plotCtx.fill();
-        plotCtx.strokeStyle = '#fff';
-        plotCtx.lineWidth = 2;
-        plotCtx.stroke();
-        
-        // Draw horizontal guide line
-        plotCtx.beginPath();
-        plotCtx.strokeStyle = 'rgba(20, 132, 230, 0.3)';
-        plotCtx.lineWidth = 1;
-        plotCtx.setLineDash([3, 3]);
-        plotCtx.moveTo(padL, ballY);
-        plotCtx.lineTo(w - padR, ballY);
-        plotCtx.stroke();
-        plotCtx.setLineDash([]);
-    }
-}
-
-function drawCurve(rec, maxTime, color, lw, plotW, plotH, padL, padB, canvasH) {
-    if (rec.length < 2) return;
-    plotCtx.strokeStyle = color;
-    plotCtx.lineWidth = lw;
-    plotCtx.lineJoin = 'round';
-    plotCtx.lineCap = 'round';
-    plotCtx.beginPath();
-    const getPt = (p) => {
-        return {
-            x: padL + (p.t / maxTime) * plotW,
-            y: (canvasH - padB) - ((p.x + 1) / 2) * plotH
-        };
-    };
-    const start = getPt(rec[0]);
-    plotCtx.moveTo(start.x, start.y);
-    for (let i = 1; i < rec.length; i++) {
-        const pt = getPt(rec[i]);
-        plotCtx.lineTo(pt.x, pt.y);
-    }
-    plotCtx.stroke();
-}
-
-function interpolateX(rec, t) {
-    if (rec.length === 0) return null;
-    if (t <= rec[0].t) return rec[0].x;
-    if (t >= rec[rec.length-1].t) return rec[rec.length-1].x;
-    for (let i = 0; i < rec.length - 1; i++) {
-        if (t >= rec[i].t && t <= rec[i+1].t) {
-            const r = (t - rec[i].t) / (rec[i+1].t - rec[i].t);
-            return rec[i].x + r * (rec[i+1].x - rec[i].x);
-        }
-    }
-    return rec[rec.length-1].x;
-}
-
-// Listen for orientation changes
-window.matchMedia('(orientation: portrait)').addEventListener('change', () => {
-    handleOrientationLayout();
-});
-
-// Initial layout setup
-handleOrientationLayout();
-
+// Start loop
+loadOptions();
+lastFrameTime = Date.now();
 loop();

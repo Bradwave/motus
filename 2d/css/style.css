@@ -123,33 +123,42 @@ html, body {
 
 
 /* || Layout */
+/* || Layout */
 .app-container {
     display: grid;
     width: 100%;
     height: 100%;
-    /* Default / Portrait Layout - new order: plot, controls, track, panel */
-    grid-template-areas: 
-        "plot"
-        "controls"
-        "track"
-        "panel";
-    grid-template-rows: 1fr auto auto auto;
-    grid-template-columns: 100%;
+    /* Default / Landscape Layout (Big Plane) */
+    grid-template-areas: "track sidebar";
+    grid-template-columns: 1fr 400px;
+    grid-template-rows: 100%;
 }
 
-@media screen and (max-width: 600px) and (orientation: portrait) {
+@media screen and (max-width: 800px) {
     .app-container {
-        grid-template-rows: 1fr auto auto auto;
+        grid-template-areas: 
+            "track"
+            "sidebar";
+        grid-template-columns: 100%;
+        grid-template-rows: 1fr auto;
     }
 }
 
-@media screen and (orientation: landscape) {
-    .app-container {
-        grid-template-areas:
-            "plot panel"
-            "track track";
-        grid-template-rows: 1fr 110px; 
-        grid-template-columns: 1fr 340px; 
+.sidebar-container {
+    grid-area: sidebar;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    border-left: 1px solid var(--color-border);
+    background-color: var(--color-bg);
+}
+
+@media screen and (max-width: 800px) {
+    .sidebar-container {
+        border-left: none;
+        border-top: 1px solid var(--color-border);
+        height: 60vh;
     }
 }
 
@@ -158,31 +167,29 @@ html, body {
     grid-area: track;
     position: relative;
     background-color: var(--color-bg-track);
-    border-bottom: 1px solid var(--color-border);
-    box-shadow: inset 0 0 20px rgba(0,0,0,0.02);
     min-width: 0;
     min-height: 0;
     display: flex;
     flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
 }
 
-@media screen and (orientation: landscape) {
-    .section-track {
-        border-bottom: none;
-        border-top: 1px solid var(--color-border);
-        flex-direction: row;
-        align-items: center;
-        padding: 0 24px 0 24px;
-        gap: 12px;
-    }
+/* Record Button Positioning in Track */
+.section-track .fab-button {
+    position: absolute;
+    bottom: 24px;
+    right: 24px;
 }
-
-@media screen and (orientation: portrait) {
-    .section-track {
-        border-top: 1px solid var(--color-border);
-        border-bottom: none;
-        padding: 8px 6px;
-    }
+/* Left handed mode */
+body.left-handed .section-track .fab-button {
+    right: auto;
+    left: 24px;
+}
+body.left-handed #record-hint {
+    right: auto !important;
+    left: 90px !important;
 }
 
 #space-canvas {
@@ -191,77 +198,37 @@ html, body {
     cursor: grab;
     display: block;
 }
-
-@media screen and (orientation: landscape) {
-    #space-canvas {
-        flex: 1;
-        min-width: 0;
-        min-height: 0;
-    }
-}
-
-@media screen and (orientation: portrait) {
-    #space-canvas {
-        height: 80px;
-    }
-}
-
 #space-canvas:active { cursor: grabbing; }
-
-/* Track controls container - for portrait mode */
-#track-controls {
-    grid-area: controls;
-    display: none;
-}
-
-@media screen and (orientation: portrait) {
-    #track-controls {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        padding: 10px 16px;
-        min-height: 76px; /* Ensure panel contains the 56px record button + padding */
-        background: var(--color-bg-panel);
-        border-top: 1px solid var(--color-border);
-        border-bottom: 1px solid var(--color-border);
-        position: relative;
-    }
-    
-    /* Record button on the left side */
-    #track-controls .fab-button {
-        position: absolute;
-        left: 16px;
-    }
-    
-    /* Left-handed mode: record on right */
-    body.left-handed #track-controls .fab-button {
-        left: auto;
-        right: 16px;
-    }
-}
 
 /* || Plot Section */
 .section-plot {
-    grid-area: plot;
     position: relative;
     background-color: var(--color-bg);
     display: flex;
-    min-width: 0;
-    min-height: 0;
+    flex-direction: column;
+    flex: 1; /* Take available space in sidebar */
+    min-height: 200px;
 }
 
-@media screen and (orientation: landscape) {
-    .section-plot {
-        border-right: 1px solid var(--color-border);
-    }
-}
-
-#plot-canvas {
+#plot-x-canvas, #plot-y-canvas, #velocity-canvas {
     width: 100%;
     height: 100%;
     display: block;
     cursor: crosshair;
 }
+
+/* || Panel Section */
+.section-panel {
+    background-color: var(--color-bg-panel);
+    padding: 16px 20px;
+    overflow-y: auto;
+    flex: 0 0 auto;
+    max-height: 50%;
+    border-top: 1px solid var(--color-border);
+    scrollbar-width: thin;
+}
+
+
 
 /* || Playback Controls */
 .playback-controls {
@@ -362,13 +329,7 @@ html, body {
     border-radius: 4px;
 }
 
-@media screen and (orientation: landscape) {
-    .section-panel {
-        max-height: none;
-        border-left: 1px solid var(--color-border);
-        padding: 20px;
-    }
-}
+
 
 .panel-content {
     display: flex;
@@ -681,23 +642,7 @@ button {
 }
 
 /* Landscape mode: record button on left side of track, centered vertically */
-@media screen and (orientation: landscape) {
-    .fab-button {
-        position: static;
-    }
-    
-    /* Left-handed mode: button on right */
-    body.left-handed .section-track {
-        flex-direction: row-reverse;
-    }
-}
 
-/* Portrait mode: button in track controls, not absolute */
-@media screen and (orientation: portrait) {
-    .fab-button.in-track {
-        position: static;
-    }
-}
 
 .instructions p {
     font-family: var(--font-ui);
