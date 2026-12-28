@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Motus — 1D &amp; 2D Motion Analysis</title>
+  <style>
+    :root { color-scheme: light dark; --bg:#fff; --surface:#f5f7f8; --border:#dee0e1; --muted:#585b5f; --ink:#05080a; --red:#b01a00; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#111315; --surface:#181b1e; --border:#2a2e33; --muted:#9ba0a6; --ink:#fff; --red:#ff523d; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; line-height: 1.6; }
+    .wrap { max-width: 40rem; margin: 0 auto; padding: 3.5rem 1.25rem; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.78rem; }
+    .top { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 1rem; border-bottom: 1px solid var(--border); margin-bottom: 2.5rem; }
+    .top a { color: var(--muted); text-decoration: none; }
+    .top a:hover { color: var(--red); }
+    h1 { margin: 0 0 0.5rem; font-size: 2rem; letter-spacing: -0.025em; }
+    .sub { margin: 0 0 2rem; color: var(--muted); font-size: 0.95rem; }
+    .list { border-top: 1px solid var(--border); }
+    .item { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 1.1rem 0.5rem; border-bottom: 1px solid var(--border); text-decoration: none; color: inherit; transition: background-color 140ms ease; }
+    .item:hover { background: var(--surface); }
+    .item:hover .go { color: var(--red); }
+    .name { font-weight: 700; }
+    .desc { color: var(--muted); font-size: 0.88rem; margin-top: 0.2rem; }
+    .go { color: var(--muted); white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top mono">
+      <span>bradwave / motus</span>
+      <a href="https://bradwave.github.io/">← index</a>
+    </div>
+    <h1>Motus</h1>
+    <p class="sub">Real-time 1D and 2D motion recording and kinematics analysis. Newer Kit versions also live in <a href="https://labs.matephis.com/" style="color:var(--red);">labs.matephis.com</a>.</p>
+    <div class="list">
+      <a class="item" href="1d/">
+        <div><div class="name">Motus 1D</div><div class="desc">Record and analyze one-dimensional motion in real time.</div></div>
+        <span class="mono go">open ↗</span>
+      </a>
+      <a class="item" href="2d/">
+        <div><div class="name">Motus 2D</div><div class="desc">Record and analyze two-dimensional motion in real time.</div></div>
+        <span class="mono go">open ↗</span>
+      </a>
+    </div>
+  </div>
+</body>
+</html>

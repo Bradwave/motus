@@ -1,15 +1,9 @@
-# Motus
+# Motus (1D & 2D)
 
-**Motus** is an interactive physics simulation app that lets you record and analyze 1D motion in real-time.
+Interactive physics apps for recording and analyzing 1D and 2D motion in real time, consolidated into one repository with full git history preserved:
 
-## Features
+- [`1d/`](1d/) — Motus 1D
+- [`2d/`](2d/) — Motus 2D
 
-- **Interactive Motion Control**: Drag a ball along a track to create custom motion patterns
-- **Real-Time Recording**: Hold 'R' or the record button to capture position vs. time data
-- **Position & Velocity Plots**: Visualize both position and velocity graphs simultaneously
-- **Playback & Analysis**: Review recordings with synchronized playback across all views
-- **Smoothing Filter**: Apply adjustable smoothing to reduce noise in recorded data
-- **Motion Trace**: See the path of motion with a visual trace overlay
-- **Responsive Design**: Works seamlessly on desktop and mobile devices
-
-It was vibecoded, so expect some AI slop =)
+Live at [motus.matephis.com](https://motus.matephis.com/).
+Newer unified versions also live in `Bradwave/labs` ([Motus 1D Lab](https://labs.matephis.com/motus1d-lab/), [Motus 2D Lab](https://labs.matephis.com/motus2d-lab/)).
