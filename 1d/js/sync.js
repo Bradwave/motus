@@ -14,17 +14,17 @@ function shortId() {
 }
 
 // Each device asks for a short code of its own
-function connect() {
+function connect(message = '') {
     if (peer) return;
     if (!window.Peer) {
         syncStatus.textContent = 'No connection to the internet.';
         return;
     }
+    syncStatus.textContent = message;
     peer = new Peer(shortId());
     peer.on('open', id => {
         $('host-id-display').textContent = id;
         $('copy-host-id-btn').disabled = false;
-        if (!leader) syncStatus.textContent = '';
     });
     peer.on('connection', connection => {
         if (following) return connection.close();
@@ -68,9 +68,8 @@ function follow(id) {
     connection.on('close', () => {
         if (leader !== connection) return; // it was this device that left
         leave();
-        syncStatus.textContent = 'The other device has left.';
         syncDialog.showModal();
-        connect();
+        connect('The other device has left.');
     });
 }
 
