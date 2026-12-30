@@ -1,10 +1,10 @@
-# Motus
+# Motus 2D
 
-**Motus** is an interactive physics simulation app that lets you record and analyze 1D motion in real-time.
+**Motus** is an interactive physics simulation app that lets you record and analyze 2D motion in real-time.
 
 ## Features
 
-- **Interactive Motion Control**: Drag a ball along a track to create custom motion patterns
+- **Interactive Motion Control**: Drag a ball in the plane to create custom motion patterns
 - **Real-Time Recording**: Hold 'R' or the record button to capture position vs. time data
 - **Position & Velocity Plots**: Visualize both position and velocity graphs simultaneously
 - **Playback & Analysis**: Review recordings with synchronized playback across all views

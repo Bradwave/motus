@@ -1,0 +1,851 @@
+/* Shared by Motus 1D and 2D, in the style of bradwave.github.io */
+
+@font-face {
+    font-family: "Space Grotesk";
+    font-weight: 400 700;
+    font-display: swap;
+    src: url("../fonts/SpaceGrotesk-Variable.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Space Mono";
+    font-weight: 400;
+    font-display: swap;
+    src: url("../fonts/SpaceMono-Regular.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Space Mono";
+    font-weight: 700;
+    font-display: swap;
+    src: url("../fonts/SpaceMono-Bold.woff2") format("woff2");
+}
+
+/* The script draws the plots with these colours: keep them as #RRGGBB */
+:root {
+    color-scheme: light;
+    --bg: #FFFFFF;
+    --border: #DEE0E1;
+    --muted: #585B5F;
+    --text: #15181A;
+    --ink: #05080A;
+    --accent: #0F6CB8;
+    --accent-wash: #E6F2FC;
+    --on-accent: #FFFFFF;
+    --second: #B01A00;
+    --thumb: #A9ADB2;
+    --moon: block;
+    --sun: none;
+    --mono: "Space Mono", ui-monospace, Menlo, Consolas, monospace;
+    --gap: 0.65rem;
+    --inset: 0.85rem;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --bg: #111315;
+        --border: #2A2E33;
+        --muted: #9BA0A6;
+        --text: #E6E8EB;
+        --ink: #FFFFFF;
+        --accent: #5FAAF0;
+        --accent-wash: #10283D;
+        --on-accent: #111315;
+        --second: #FF523D;
+        --thumb: #565C64;
+        --moon: none;
+        --sun: block;
+    }
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #111315;
+    --border: #2A2E33;
+    --muted: #9BA0A6;
+    --text: #E6E8EB;
+    --ink: #FFFFFF;
+    --accent: #5FAAF0;
+    --accent-wash: #10283D;
+    --on-accent: #111315;
+    --second: #FF523D;
+    --thumb: #565C64;
+    --moon: none;
+    --sun: block;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    margin: 0;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.5 "Space Grotesk", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2 {
+    margin: 0;
+    font-size: 0.92rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+    white-space: nowrap;
+    color: var(--ink);
+}
+
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+a:hover {
+    color: var(--accent);
+}
+
+button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* Scrollbars: a thin square bar, no track */
+::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    min-height: 2.5rem;
+    border: 3px solid transparent;
+    background: var(--thumb) padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+    background-color: var(--accent);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: var(--thumb) transparent;
+    }
+}
+
+/* Icons */
+.ic {
+    display: block;
+    flex: none;
+    width: 15px;
+    height: 15px;
+}
+
+.line {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: square;
+}
+
+.icon-btn {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border: 1px solid transparent;
+    color: var(--muted);
+}
+
+.icon-btn:hover {
+    border-color: var(--accent);
+    background: var(--accent-wash);
+    color: var(--accent);
+}
+
+/* Top strip */
+.topbar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.55rem calc(var(--gap) + 0.4rem) 0.55rem var(--gap);
+    border-bottom: 1px solid var(--border);
+}
+
+.topbar h1 {
+    font-size: 0.95rem;
+}
+
+.topbar nav {
+    flex: 1;
+    min-width: 0;
+    margin-left: 0.25rem;
+    padding-left: 0.8rem;
+    border-left: 1px solid var(--border);
+    overflow: hidden;
+    font: 0.75rem/1.5 var(--mono);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+}
+
+.logo {
+    flex: none;
+    width: 24px;
+    height: 24px;
+}
+
+#toggle-sidebar-btn .ic {
+    width: 17px;
+    height: 17px;
+}
+
+.moon {
+    display: var(--moon);
+}
+
+.sun {
+    display: var(--sun);
+}
+
+.pane {
+    fill: var(--pane, none);
+}
+
+#toggle-sidebar-btn[aria-expanded="true"] {
+    --pane: currentColor;
+}
+
+/* Layout: controls and plots are the same boxes on one grid */
+.app-container {
+    display: grid;
+    flex: 1;
+    grid-template-columns: 18rem minmax(0, 1fr);
+    min-height: 0;
+}
+
+body:not(.sidebar-collapsed) .plots-wrapper {
+    padding-left: 0;
+}
+
+.sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+    padding: var(--gap) 0 var(--gap) var(--gap);
+    overflow: hidden auto;
+}
+
+.sidebar::-webkit-scrollbar {
+    width: var(--gap);
+}
+
+.sidebar::-webkit-scrollbar-track {
+    margin-block: calc(var(--gap) - 3px);
+}
+
+/* Fixed width, so the scrollbar sits in the gap and moves nothing */
+.sidebar > .box {
+    width: calc(18rem - 2 * var(--gap));
+}
+
+.sidebar-collapsed .app-container {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.sidebar-collapsed .sidebar {
+    display: none;
+}
+
+.box {
+    flex: none;
+    min-width: 0;
+    border: 1px solid var(--border);
+}
+
+.box-head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 2.1rem;
+    padding: 0 0.4rem 0 var(--inset);
+}
+
+.box-body {
+    padding: 0.1rem var(--inset) var(--inset);
+}
+
+/* One row: label, control, value */
+.row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 1.2rem;
+    align-items: center;
+    gap: 0 0.7rem;
+    min-height: 1.6rem;
+    font: 0.75rem/1.4 var(--mono);
+    color: var(--muted);
+}
+
+.val {
+    text-align: right;
+    white-space: nowrap;
+    color: var(--ink);
+}
+
+.btn {
+    display: inline-flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-height: 1.65rem;
+    padding: 0 0.3rem;
+    border: 1px solid var(--border);
+    font: 0.75rem/1 var(--mono);
+    white-space: nowrap;
+    color: var(--muted);
+}
+
+.btn .ic {
+    width: 12px;
+    height: 12px;
+}
+
+.btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.wide {
+    width: 100%;
+    margin-top: 0.5rem;
+}
+
+.checks {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 0.7rem;
+    margin-top: 0.35rem;
+    font: 0.75rem/1.4 var(--mono);
+    color: var(--muted);
+}
+
+.checks label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 1.6rem;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.checks label:hover {
+    color: var(--ink);
+}
+
+.about {
+    font-size: 0.83rem;
+    line-height: 1.45;
+    color: var(--muted);
+}
+
+.about p {
+    margin: 0 0 0.7rem;
+}
+
+.about p:last-child {
+    margin: 0;
+}
+
+.about b,
+.about kbd {
+    color: var(--ink);
+}
+
+.about kbd {
+    font: 0.75rem var(--mono);
+}
+
+/* Sliders and checkboxes */
+input[type="range"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    height: 1.5rem;
+    margin: 0;
+    background: linear-gradient(var(--border), var(--border)) center / 100% 1px no-repeat;
+    cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 11px;
+    height: 11px;
+    background: var(--accent);
+}
+
+input[type="range"]::-moz-range-thumb {
+    width: 11px;
+    height: 11px;
+    border: 0;
+    border-radius: 0;
+    background: var(--accent);
+}
+
+input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    flex: none;
+    width: 13px;
+    height: 13px;
+    margin: 0;
+    border: 1px solid var(--muted);
+    cursor: pointer;
+}
+
+input[type="checkbox"]:checked {
+    border-color: var(--accent);
+    background: var(--accent);
+    box-shadow: inset 0 0 0 2px var(--bg);
+}
+
+/* Fields */
+input[type="text"] {
+    min-width: 0;
+    width: 100%;
+    height: 1.65rem;
+    padding: 0 0.45rem;
+    border: 1px solid var(--border);
+    border-radius: 0;
+    background: var(--bg);
+    font: 0.75rem/1.4 var(--mono);
+    color: var(--ink);
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+input[type="text"]:hover {
+    border-color: var(--accent);
+}
+
+input[type="text"]:focus-visible {
+    border-color: var(--accent);
+    outline-offset: -1px;
+    outline-width: 1px;
+}
+
+::placeholder {
+    color: var(--muted);
+    opacity: 1;
+}
+
+:disabled {
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+/* Plots: the title has its own row, so nothing covers the drawing */
+.plots-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+    min-width: 0;
+    min-height: 0;
+    padding: var(--gap);
+}
+
+.plot-container {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.kind,
+.readout {
+    font: 0.75rem/1.5 var(--mono);
+    white-space: nowrap;
+    color: var(--muted);
+}
+
+.kind {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.kind i,
+.readout {
+    font-style: normal;
+    color: var(--accent);
+}
+
+.kind b {
+    font-weight: 400;
+    color: var(--ink);
+}
+
+.readout {
+    white-space: pre;
+}
+
+.plot-body {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.plot-body canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+    touch-action: none;
+}
+
+.play {
+    display: flex;
+    margin-left: 0.2rem;
+}
+
+/* What to do, in the first plot while it is empty */
+.empty {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    margin: 0;
+    padding: 1rem 1rem 2rem 3rem;
+    font-size: 0.9rem;
+    text-align: center;
+    color: var(--muted);
+    pointer-events: none;
+}
+
+.empty span {
+    padding: 0.2rem 0.6rem;
+    background: var(--bg);
+}
+
+.empty b {
+    color: var(--ink);
+}
+
+/* Record: hold to record, so it is the largest button */
+.record {
+    display: grid;
+    flex: none;
+    place-content: center;
+    width: 4.6rem;
+    color: var(--accent);
+    touch-action: none;
+}
+
+.record .ic {
+    width: 26px;
+    height: 26px;
+    pointer-events: none;
+}
+
+.record:hover {
+    background: var(--accent-wash);
+}
+
+.record.on {
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+.locked .record {
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+/* 1D: the line the ball moves along */
+.track {
+    display: flex;
+    height: 5.6rem;
+}
+
+.track .plot-body canvas,
+.plane .plot-body canvas {
+    cursor: default;
+}
+
+.track .record {
+    border-right: 1px solid var(--border);
+}
+
+.left-handed .track {
+    flex-direction: row-reverse;
+}
+
+.left-handed .track .record {
+    border-right: 0;
+    border-left: 1px solid var(--border);
+}
+
+/* 2D: the plane, with the plots beside it */
+.two {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 34%);
+}
+
+.plots {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+    min-width: 0;
+    min-height: 0;
+}
+
+.plane .record {
+    position: absolute;
+    right: var(--gap);
+    bottom: var(--gap);
+    width: 3.6rem;
+    height: 3.6rem;
+    border: 1px solid var(--border);
+    background: var(--bg);
+}
+
+.plane .record:hover {
+    border-color: var(--accent);
+    background: var(--accent-wash);
+}
+
+.plane .record.on {
+    border-color: var(--accent);
+    background: var(--accent);
+}
+
+.left-handed .plane .record {
+    right: auto;
+    left: var(--gap);
+}
+
+/* A line of text under the top strip */
+.strip {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    padding: 0.2rem calc(var(--gap) + 0.4rem) 0.2rem var(--inset);
+    border-bottom: 1px solid var(--border);
+    font-size: 0.83rem;
+    color: var(--muted);
+}
+
+.strip b {
+    color: var(--ink);
+}
+
+.strip .btn {
+    flex: none;
+    padding: 0 0.7rem;
+}
+
+/* Two devices together */
+dialog {
+    width: min(23rem, calc(100vw - 2rem));
+    padding: 0;
+    border: 1px solid var(--thumb);
+    background: var(--bg);
+    color: var(--text);
+}
+
+dialog h2 {
+    flex: 1;
+}
+
+dialog::backdrop {
+    background: var(--bg);
+    opacity: 0.75;
+}
+
+dialog .box-body + .box-body {
+    padding-top: var(--inset);
+    border-top: 1px solid var(--border);
+}
+
+dialog p {
+    margin: 0 0 0.6rem;
+    font-size: 0.83rem;
+    color: var(--muted);
+}
+
+dialog #sync-status {
+    margin: 0.6rem 0 0;
+    color: var(--accent);
+}
+
+dialog #sync-status:empty {
+    display: none;
+}
+
+.code {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font: 700 1.5rem/1.3 var(--mono);
+    letter-spacing: 0.12em;
+    color: var(--ink);
+}
+
+.join {
+    display: flex;
+    gap: 0.35rem;
+}
+
+.join .btn {
+    flex: none;
+    padding: 0 0.9rem;
+}
+
+.join input {
+    text-transform: uppercase;
+}
+
+.join input::placeholder {
+    text-transform: none;
+}
+
+/* Phone: the controls become a panel under the plots */
+@media (max-width: 768px) {
+    :root {
+        --gap: 0.4rem;
+        --inset: 0.7rem;
+    }
+
+    .topbar {
+        padding-block: 0.25rem;
+    }
+
+    .topbar nav {
+        visibility: hidden;
+    }
+
+    #toggle-sidebar-btn .ic {
+        transform: rotate(-90deg);
+    }
+
+    .topbar .icon-btn {
+        width: 2.25rem;
+        height: 2.25rem;
+    }
+
+    .app-container {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .plots-wrapper,
+    body:not(.sidebar-collapsed) .plots-wrapper {
+        flex: 1;
+        padding-left: var(--gap);
+    }
+
+    .two {
+        grid-template-rows: minmax(0, 1.1fr) minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .sidebar {
+        flex: 0 0 38dvh;
+        order: 2;
+        border-top: 1px solid var(--border);
+    }
+
+    .sidebar::-webkit-scrollbar-thumb {
+        border-width: 1.5px;
+    }
+
+    .sidebar > .box {
+        width: calc(100vw - 2 * var(--gap));
+    }
+
+    .kind:has(+ .readout):not(:has(i)) {
+        visibility: hidden;
+    }
+
+    .box-head .icon-btn {
+        width: 2.1rem;
+        height: 2.1rem;
+    }
+
+    .btn,
+    .join input,
+    .row,
+    .checks label,
+    input[type="range"] {
+        min-height: 2.25rem;
+    }
+
+    .join input {
+        font-size: 16px;
+    }
+}
+
+/* Phone on its side: 1D has its two plots next to each other */
+@media (max-height: 480px) and (min-width: 560px) {
+    .plots-wrapper:not(.two) {
+        display: grid;
+        grid-template: minmax(0, 1fr) auto / 1fr 1fr;
+    }
+
+    .plots-wrapper:not(.two):has(#velocity-container[hidden]) .plot-container,
+    .track {
+        grid-column: 1 / -1;
+    }
+
+    .track {
+        height: 4.8rem;
+    }
+
+    .box-head {
+        min-height: 1.8rem;
+    }
+}

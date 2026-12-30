@@ -1,285 +1,127 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Motus operandi</title>
-  <link rel="icon" type="image/svg+xml" href="1d/imgs/favicon.svg" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" />
-  <style>
-    :root {
-      --color-bg: #ffffff;
-      --color-bg-track: #f7f9fb;
-      --color-text-main: #1a1a1a;
-      --color-text-muted: #555555;
-      --color-accent: #1484e6;
-      --color-accent-dark: #0f6cb8;
-      --color-accent-light: #5faaf0;
-      --color-accent-bg: #e6f2fc;
-      --color-border: #e0e0e0;
-      --shadow-soft: 0 4px 12px rgba(0, 0, 0, 0.05);
-      --radius-md: 12px;
-      --radius-full: 9999px;
-      --font-ui: 'Space Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    }
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Move a ball and see its motion plotted as you go, on a line or in the plane.">
+    <title>Motus operandi — Bradwave</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="shared/style.css">
+    <style>
+        body {
+            display: block;
+            height: auto;
+            min-height: 100vh;
+            overflow: visible;
+        }
 
-    ::selection {
-      color: var(--color-bg);
-      background-color: var(--color-accent);
-    }
+        .topbar {
+            padding-inline: 0;
+        }
 
-    * {
-      box-sizing: border-box;
-    }
+        .shell {
+            max-width: 54rem;
+            margin: 0 auto;
+            padding: 0 1.25rem 3.5rem;
+        }
 
-    html, body {
-      margin: 0;
-      padding: 0;
-      min-height: 100%;
-      background-color: var(--color-bg);
-      color: var(--color-text-main);
-      font-family: var(--font-ui);
-      line-height: 1.5;
-      -webkit-font-smoothing: antialiased;
-    }
+        .intro {
+            max-width: 36rem;
+            margin: 1.75rem 0 1.5rem;
+            font-size: 0.9rem;
+            color: var(--muted);
+        }
 
-    body {
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      min-height: 100vh;
-    }
+        .intro a {
+            color: var(--accent);
+        }
 
-    .wrap {
-      width: 100%;
-      max-width: 46rem;
-      margin: 0 auto;
-      padding: 2.5rem 1.25rem;
-    }
+        .intro a:hover {
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
 
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 0.9rem;
-      margin-bottom: 0.75rem;
-    }
+        .cards {
+            display: grid;
+            gap: var(--gap);
+        }
 
-    .brand-mark {
-      width: 40px;
-      height: 40px;
-      flex-shrink: 0;
-      display: block;
-    }
+        .card {
+            display: flex;
+            gap: 0.9rem;
+            padding: 1rem 1.1rem 1.1rem;
+        }
 
-    h1 {
-      margin: 0;
-      font-size: clamp(1.45rem, 3.2vw, 1.85rem);
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      color: var(--color-text-main);
-    }
+        .card:hover {
+            border-color: var(--ink);
+            color: inherit;
+        }
 
-    .subtitle {
-      margin: 0 0 2rem;
-      font-size: 0.88rem;
-      color: var(--color-text-muted);
-    }
+        .card .logo {
+            width: 40px;
+            height: 40px;
+        }
 
-    .grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 1rem;
-    }
+        .card h2 {
+            font-size: 1.08rem;
+        }
 
-    @media (min-width: 600px) {
-      .grid {
-        grid-template-columns: 1fr 1fr;
-      }
-    }
+        .card p {
+            margin: 0.3rem 0 0;
+            font-size: 0.84rem;
+            color: var(--muted);
+        }
 
-    .card {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 1.1rem;
-      padding: 1.25rem;
-      background-color: var(--color-bg);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-md);
-      box-shadow: var(--shadow-soft);
-      text-decoration: none;
-      color: inherit;
-    }
+        @media (min-width: 640px) {
+            .shell {
+                padding-inline: 2rem;
+            }
 
-    .card:hover,
-    .card:focus-visible {
-      border-color: var(--color-accent);
-      outline: none;
-    }
+            .cards {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
 
-    .card:hover .preview {
-      background-color: var(--color-accent-bg);
-      border-color: var(--color-accent-light);
-    }
-
-    .card:hover .cta {
-      background-color: var(--color-accent-dark);
-    }
-
-    .preview {
-      width: 100%;
-      height: 112px;
-      background-color: var(--color-bg-track);
-      border: 1px solid var(--color-border);
-      border-radius: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .preview svg {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-
-    .card-head {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 0.5rem;
-      margin-bottom: 0.35rem;
-    }
-
-    .card h2 {
-      margin: 0;
-      font-size: 1.05rem;
-      font-weight: 700;
-      color: var(--color-text-main);
-    }
-
-    .badge {
-      font-size: 0.72rem;
-      font-weight: 700;
-      color: var(--color-accent);
-      background-color: var(--color-accent-bg);
-      padding: 0.15rem 0.5rem;
-      border-radius: var(--radius-full);
-    }
-
-    .desc {
-      margin: 0;
-      font-size: 0.8rem;
-      color: var(--color-text-muted);
-    }
-
-    .cta {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      align-self: flex-start;
-      padding: 0.45rem 0.9rem;
-      border-radius: var(--radius-full);
-      background-color: var(--color-accent);
-      color: #ffffff;
-      font-size: 0.76rem;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-    }
-
-    .footer {
-      margin-top: 2rem;
-      padding-top: 1rem;
-      border-top: 1px solid var(--color-border);
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem 1rem;
-      font-size: 0.75rem;
-      color: var(--color-text-muted);
-    }
-
-    .footer a {
-      color: var(--color-text-muted);
-      text-decoration: none;
-    }
-
-    .footer a:hover {
-      color: var(--color-accent);
-      text-decoration: underline;
-      text-underline-offset: 3px;
-    }
-
-    .footer-links {
-      display: flex;
-      gap: 1rem;
-    }
-  </style>
+        @media (max-width: 768px) {
+            .topbar nav {
+                visibility: visible;
+            }
+        }
+    </style>
 </head>
+
 <body>
-  <main class="wrap">
-    <div class="brand">
-      <img src="1d/imgs/favicon.svg" alt="" class="brand-mark" width="40" height="40" />
-      <h1>Motus operandi</h1>
+    <script src="shared/ui.js"></script>
+
+    <div class="shell">
+        <header class="topbar">
+            <svg class="logo"><use href="#logo-motus"></use></svg>
+            <h1>Motus operandi</h1>
+            <nav><a href="https://bradwave.github.io/">bradwave.github.io</a></nav>
+            <button type="button" id="theme-toggle" class="icon-btn" onclick="toggleTheme()" title="Switch light and dark"
+                aria-label="Switch light and dark"><svg class="ic moon"><use href="#i-moon"></use></svg><svg class="ic sun"><use href="#i-sun"></use></svg></button>
+        </header>
+
+        <p class="intro">Real-time 1D and 2D kinematics, embodied: move a ball, and its motion is plotted as you go. Newer versions are in Labs: <a href="https://labs.matephis.com/motus1d-lab/">Motus 1D Lab</a> and <a href="https://labs.matephis.com/motus2d-lab/">Motus 2D Lab</a>.</p>
+
+        <main class="cards">
+            <a class="box card" href="1d/">
+                <svg class="logo"><use href="#logo-1d"></use></svg>
+                <div>
+                    <h2>Motus 1D</h2>
+                    <p>Move along a line and record position and velocity.</p>
+                </div>
+            </a>
+            <a class="box card" href="2d/">
+                <svg class="logo"><use href="#logo-2d"></use></svg>
+                <div>
+                    <h2>Motus 2D</h2>
+                    <p>Move in the plane and record the trajectory, with x and y against time.</p>
+                </div>
+            </a>
+        </main>
     </div>
-    <p class="subtitle">Real-time 1D and 2D kinematics, embodied.</p>
-
-    <div class="grid">
-      <a class="card" href="1d/">
-        <div>
-          <div class="preview" aria-hidden="true">
-            <svg viewBox="0 0 260 112" fill="none">
-              <line x1="26" y1="56" x2="234" y2="56" stroke="#c8d6e5" stroke-width="2" stroke-dasharray="4 4" />
-              <circle cx="54" cy="56" r="7" stroke="#5faaf0" stroke-width="2.5" fill="#ffffff" />
-              <circle cx="96" cy="56" r="7" stroke="#5faaf0" stroke-width="2.5" fill="#ffffff" />
-              <circle cx="146" cy="56" r="7" stroke="#1484e6" stroke-width="2.5" fill="#ffffff" />
-              <circle cx="204" cy="56" r="9" fill="#1484e6" />
-              <text x="224" y="46" fill="#555555" font-size="11" font-family="Space Mono, monospace">x</text>
-            </svg>
-          </div>
-        </div>
-        <div>
-          <div class="card-head">
-            <h2>Motus 1D</h2>
-            <span class="badge">x(t), v(t)</span>
-          </div>
-          <p class="desc">Move along a line and record position and velocity graphs in real time.</p>
-        </div>
-        <span class="cta">OPEN 1D →</span>
-      </a>
-
-      <a class="card" href="2d/">
-        <div>
-          <div class="preview" aria-hidden="true">
-            <svg viewBox="0 0 260 112" fill="none">
-              <path d="M 38 86 Q 112 18 214 44" stroke="#5faaf0" stroke-width="2" stroke-dasharray="4 4" />
-              <circle cx="48" cy="78" r="6" stroke="#5faaf0" stroke-width="2.5" fill="#ffffff" />
-              <circle cx="98" cy="48" r="6" stroke="#5faaf0" stroke-width="2.5" fill="#ffffff" />
-              <circle cx="156" cy="37" r="6" stroke="#1484e6" stroke-width="2.5" fill="#ffffff" />
-              <circle cx="212" cy="44" r="9" fill="#1484e6" />
-              <text x="222" y="28" fill="#555555" font-size="11" font-family="Space Mono, monospace">x,y</text>
-            </svg>
-          </div>
-        </div>
-        <div>
-          <div class="card-head">
-            <h2>Motus 2D</h2>
-            <span class="badge">x(t), y(t)</span>
-          </div>
-          <p class="desc">Move in the plane and record trajectories with x-t and y-t plots.</p>
-        </div>
-        <span class="cta">OPEN 2D →</span>
-      </a>
-    </div>
-
-    <footer class="footer">
-      <span>bradwave / motus</span>
-      <div class="footer-links">
-        <a href="https://bradwave.github.io/">bradwave.github.io</a>
-        <a href="https://github.com/Bradwave/motus" target="_blank" rel="noopener">GitHub</a>
-      </div>
-    </footer>
-  </main>
 </body>
+
 </html>

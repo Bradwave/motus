@@ -1,0 +1,93 @@
+/* The menus drawn by dropdown.js */
+.dropdown {
+    display: block;
+    min-width: 0;
+}
+
+.dropdown-button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 1.65rem;
+    padding: 0 0.45rem;
+    border: 1px solid var(--border);
+    border-radius: 0;
+    background: var(--bg);
+    font: 0.75rem/1.4 var(--mono);
+    text-align: left;
+    color: var(--ink);
+    cursor: pointer;
+}
+
+.dropdown-button span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dropdown-button svg {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 2;
+}
+
+.dropdown-button:hover,
+.dropdown-button[aria-expanded="true"] {
+    border-color: var(--accent);
+}
+
+.dropdown-button[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+}
+
+.dropdown-list {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 0;
+    overflow: hidden auto;
+    border: 1px solid var(--accent);
+    border-radius: 0;
+    background: var(--bg);
+    font: 0.75rem/1.4 var(--mono);
+    color: var(--ink);
+}
+
+.dropdown-list [role="option"] {
+    display: flex;
+    align-items: center;
+    min-height: 1.75rem;
+    padding: 0 0.9rem 0 0.45rem;
+    white-space: nowrap;
+    cursor: pointer;
+    outline: 0;
+}
+
+.dropdown-list [role="option"]::before {
+    content: "";
+    flex: none;
+    width: 5px;
+    height: 5px;
+    margin-right: 0.5rem;
+}
+
+.dropdown-list [aria-selected="true"]::before {
+    background: var(--accent);
+}
+
+.dropdown-list [role="option"]:focus {
+    background: var(--accent-wash);
+    color: var(--accent);
+}
+
+@media (pointer: coarse) {
+    .dropdown-button,
+    .dropdown-list [role="option"] {
+        min-height: 2.25rem;
+    }
+}
