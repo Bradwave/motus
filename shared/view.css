@@ -76,8 +76,28 @@ a {
 
 .loading .app-container .box:not(.ready) *,
 .loading .cards > :not(.ready) *,
-.loading .sidebar:not(:has(.ready)) > .tabs > * {
+.loading .sidebar:not(:has(.titled)) > .tabs > * {
     visibility: hidden !important;
+}
+
+.loading .app-container .box.titled > .box-head,
+.loading .app-container .box.titled > .box-head * {
+    visibility: visible !important;
+}
+
+/* A plot is drawn as the mark was, by a pen that goes from left to right */
+.loading .plot-container.ready > .plot-body {
+    animation: sweep 0.32s steps(16) both;
+}
+
+@keyframes sweep {
+    from {
+        clip-path: inset(0 100% 0 0);
+    }
+
+    to {
+        clip-path: inset(0);
+    }
 }
 
 /* The mark of the app, in outline, and a line that draws it. If there is still something to wait for, it starts again */
@@ -111,7 +131,7 @@ a {
 
 .app-mark .ink * {
     stroke-dasharray: 1;
-    animation: draw-mark 0.54s ease-in-out both, draw-mark 1.6s ease-in-out 1.4s infinite;
+    animation: draw-mark 0.64s ease-in-out both, draw-mark 1.6s ease-in-out 1.5s infinite;
 }
 
 @keyframes draw-mark {

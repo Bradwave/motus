@@ -3,7 +3,8 @@
 //   Tabs       on a phone the boxes of the controls become tabs of one panel, always under the plots
 //              and the arrow at the end of the strip folds the panel, to leave all the room to the plots
 //   About      <section class="box" data-about> among the controls opens from a button of the top strip
-//   Loading    the empty boxes are there at once; the mark of the app is drawn while the controls fill, then the plots
+//   Loading    the empty boxes are there at once; the mark of the app is drawn while the controls fill, one for each
+//              stretch of the line; then the plots are drawn too, from left to right
 //   Large      <body data-large> gives each plot a button to take the place of all the others and of the controls;
 //              <section class="plot-container" data-large="play-btn terms-slider"> keeps those few under it
 //   Full       a button of the top strip gives the app the whole screen
@@ -28,19 +29,19 @@ function viewLabel(button, title, shape) {
 
 /* ---- Loading ---- */
 
-// No fades and no movement: the page has its final shape from the first moment, and is filled one box at a time.
-// Meanwhile a line draws the mark of the app where the first plot will be
+// No fades and no movement: the page has its final shape from the first moment, and is filled one box at a time, first
+// the title and then the rest. Meanwhile a line draws the mark of the app where the first plot will be
 {
     const root = document.documentElement, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const BEAT = 60, LONGEST = 400; // ms from a box to the next, and for all of them: if they are many, they go faster
-    const DRAW = 540;               // ms for the mark, as in view.css
+    const DRAW = 640, SWEEP = 320;  // ms for the mark, and for a plot from left to right, as in view.css
+    const BEAT = 100, LONGEST = 500; // ms from a box to the next, and for all of them: if they are many, they go faster
     const wait = ms => new Promise(done => setTimeout(done, ms));
     const end = () => root.classList.remove('loading');
     root.classList.add('loading');
     setTimeout(end, 8000); // whatever goes wrong, the page is there
 
     // As soon as the page has a plot and a logo, well before the scripts are ready
-    let mark = null;
+    let mark = null, done = 0;
     const drawn = (async () => {
         let plot, logo;
         while (!still && !(plot && logo)) {
@@ -58,13 +59,16 @@ function viewLabel(button, title, shape) {
         mark.innerHTML = `<g>${logo.innerHTML}</g><g class="ink">${logo.innerHTML}</g>`;
         for (const line of mark.querySelectorAll('.ink *')) line.setAttribute('pathLength', 1);
         plot.append(mark);
+        done = performance.now() + DRAW;
         await wait(DRAW);
     })();
 
-    async function fill(boxes) {
+    async function fill(boxes, time) {
         for (const box of boxes) {
+            box.classList.add('titled');
+            await wait(time / boxes.length / 2);
             box.classList.add('ready');
-            await wait(Math.min(BEAT, LONGEST / boxes.length));
+            await wait(time / boxes.length / 2);
         }
     }
 
@@ -75,13 +79,16 @@ function viewLabel(button, title, shape) {
                 const { top, height } = box.getBoundingClientRect();
                 return height && top < innerHeight;
             });
-            await fill(boxes.filter(box => box.closest('.sidebar')));
+            const controls = boxes.filter(box => box.closest('.sidebar')), others = boxes.filter(box => !box.closest('.sidebar'));
+            const pace = many => Math.min(LONGEST, BEAT * many);
+            await fill(controls, Math.max(pace(controls.length), Math.min(done - performance.now(), 2 * pace(controls.length))));
             await drawn;
             mark?.remove();
-            await fill(boxes.filter(box => !box.closest('.sidebar')));
+            await fill(others, pace(others.length));
+            if (others.some(box => box.matches('.plot-container'))) await wait(SWEEP - BEAT / 2);
         }
         end();
-        for (const box of document.querySelectorAll('.ready')) box.classList.remove('ready');
+        for (const box of document.querySelectorAll('.titled')) box.classList.remove('titled', 'ready');
     });
 }
 
