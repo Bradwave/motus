@@ -43,13 +43,16 @@ function drawPlane() {
     line(ctx, 0, h / 2, w, h / 2, C.ink, 1.5);
     line(ctx, w / 2, 0, w / 2, h, C.ink, 1.5);
 
+    // Where the units are small, a number every two or five
+    const every = room => [1, 2, 5].find(n => n * unit() >= room) || 10;
+    const alongX = every(right > 9 ? 25 : 19), alongY = every(13);
     ctx.fillStyle = C.muted;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    for (let i = -right; i <= right; i++) if (i && toX(i) > 10 && toX(i) < w - 10) ctx.fillText(i, toX(i), h / 2 + 6);
+    for (let i = -right; i <= right; i++) if (i && i % alongX === 0 && toX(i) > 10 && toX(i) < w - 10) ctx.fillText(i, toX(i), h / 2 + 6);
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    for (let i = -top; i <= top; i++) if (i && toY(i) > 10 && toY(i) < h - 10) ctx.fillText(i, w / 2 - 6, toY(i));
+    for (let i = -top; i <= top; i++) if (i && i % alongY === 0 && toY(i) > 10 && toY(i) < h - 10) ctx.fillText(i, w / 2 - 6, toY(i));
 
     const path = (points, colour, width) => curve(ctx, points, p => toX(p.x), p => toY(p.y), colour, width);
     for (const points of recordings) if (points !== selected) path(points, fade(C.accent, 0.2), 1);

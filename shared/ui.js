@@ -75,6 +75,9 @@ function toggleFullscreen() {
     else document.documentElement.requestFullscreen?.();
 }
 
+// iPhones cannot do it: better no button than one that does nothing
+addEventListener('DOMContentLoaded', () => { if (!document.fullscreenEnabled) $('fullscreen-button')?.remove(); });
+
 document.addEventListener('fullscreenchange', () => {
     setIcon($('fullscreen-button'), document.fullscreenElement ? 'unfull' : 'full');
 });
