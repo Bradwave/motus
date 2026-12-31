@@ -12,6 +12,66 @@ a {
     display: none;
 }
 
+/* ---- About: a button of the top strip opens it ---- */
+
+.sidebar [data-about] {
+    display: none;
+}
+
+.about-box {
+    width: min(27rem, calc(100vw - 1.5rem));
+    max-height: calc(100dvh - 1.5rem);
+    padding: 0;
+    border: 1px solid var(--thumb);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    background: var(--bg);
+    color: var(--text);
+}
+
+.about-box::backdrop {
+    background: var(--bg);
+    opacity: 0.75;
+}
+
+.about-head {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.45rem 0.45rem 0.45rem 1rem;
+    background: var(--bg);
+}
+
+.about-head h2 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.about-box > .box {
+    border: 0;
+}
+
+.about-box .box-head {
+    display: none;
+}
+
+.about-box .collapsible-content {
+    display: block;
+}
+
+.about-box .box-body {
+    padding: 0.1rem 1rem 1.1rem;
+    font-size: 0.92rem;
+    line-height: 1.5;
+}
+
+.about-box .about {
+    font-size: 0.92rem;
+    line-height: 1.5;
+}
+
 /* ---- Loading: the boxes are already in their places, and empty ---- */
 
 .loading .app-container .box:not(.ready) *,

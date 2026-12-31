@@ -2,6 +2,7 @@
 //   Sliders    a finger that scrolls the page over a slider does not move it
 //   Tabs       on a phone the boxes of the controls become tabs of one panel, always under the plots
 //              and the arrow at the end of the strip folds the panel, to leave all the room to the plots
+//   About      <section class="box" data-about> among the controls opens from a button of the top strip
 //   Loading    the empty boxes are there at once; when everything is ready they fill one after the other
 //   Full       <body data-full> gives each plot a button to fill the screen;
 //              <section class="plot-container" data-full="play-btn terms-slider"> keeps those controls at the bottom
@@ -111,11 +112,44 @@
     }, true);
 }
 
+/* ---- About ---- */
+
+// Before the tabs, which must not count it
+addEventListener('DOMContentLoaded', () => {
+    const about = document.querySelector('.sidebar [data-about]'), bar = document.querySelector('.topbar');
+    if (!about || !bar) return;
+    const icon = shape => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square">${shape}</svg>`;
+    const make = (name, title, shape) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'icon-btn ' + name;
+        button.title = title;
+        button.setAttribute('aria-label', title);
+        button.innerHTML = icon(shape);
+        return button;
+    };
+    const dialog = document.createElement('dialog'), head = document.createElement('div'), title = document.createElement('h2');
+    const open = make('about-btn', 'About', '<circle cx="12" cy="12" r="9"/><path d="M12 11V16.5M12 7.4V7.6"/>');
+    const close = make('close-btn', 'Close', '<path d="M5 5L19 19M19 5L5 19"/>');
+    dialog.className = 'about-box';
+    title.textContent = bar.querySelector('h1').textContent;
+    title.id = 'about-title';
+    dialog.setAttribute('aria-labelledby', title.id);
+    head.className = 'about-head';
+    head.append(title, close);
+    dialog.append(head, about);
+    document.body.append(dialog);
+    bar.querySelector('nav, .space').after(open);
+    open.addEventListener('click', () => dialog.showModal());
+    close.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); }); // outside of it
+});
+
 /* ---- Tabs ---- */
 
 addEventListener('DOMContentLoaded', () => {
     const panel = document.querySelector('.sidebar');
-    if (!panel || panel.querySelectorAll(':scope > .box').length < 2) return;
+    if (!panel || panel.querySelectorAll(':scope > .box').length + document.querySelectorAll('.plot-container[data-tab]').length < 2) return;
     const phone = matchMedia('(max-width: 768px), (max-height: 480px) and (max-width: 1000px) and (pointer: coarse)'), strip = document.createElement('div');
     strip.className = 'tabs';
     strip.setAttribute('role', 'tablist');
