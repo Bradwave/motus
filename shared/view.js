@@ -181,6 +181,7 @@ addEventListener('DOMContentLoaded', () => {
         if (folded() === was) return;
         was = folded();
         says();
+        level();
         requestAnimationFrame(() => dispatchEvent(new Event('resize'))); // the plots take the new room
     }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     const tabs = () => [...strip.querySelectorAll('[role="tab"]')];
@@ -196,6 +197,18 @@ addEventListener('DOMContentLoaded', () => {
         tabs()[n].scrollIntoView({ block: 'nearest', inline: 'nearest' });
         panel.scrollTop = 0;
         requestAnimationFrame(() => dispatchEvent(new Event('resize'))); // what was hidden had no size
+    }
+    // One height for every tab, that of the longest (up to the limit in view.css): changing tab moves nothing
+    function level() {
+        if (!phone.matches || folded()) return;
+        const all = boxes();
+        let most = 0;
+        for (const box of all) {
+            all.forEach(other => other.classList.toggle('chosen', other === box));
+            most = Math.max(most, box.offsetHeight);
+        }
+        all.forEach((box, i) => box.classList.toggle('chosen', i === chosen));
+        panel.style.setProperty('--level', strip.offsetHeight + most + 'px');
     }
     function arrange() {
         for (const { plot, home } of guests) {
@@ -214,6 +227,7 @@ addEventListener('DOMContentLoaded', () => {
             return tab;
         }), ...main ? [folder] : []);
         choose(0);
+        level();
     }
     strip.addEventListener('keydown', e => {
         const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key], many = tabs().length;
@@ -224,6 +238,13 @@ addEventListener('DOMContentLoaded', () => {
     });
     phone.addEventListener('change', arrange);
     arrange();
+    addEventListener('load', level); // the words have their final width
+    let width = innerWidth;
+    addEventListener('resize', () => {
+        if (innerWidth === width) return;
+        width = innerWidth;
+        level();
+    });
 });
 
 /* ---- Full screen ---- */
