@@ -4,7 +4,8 @@
 //              and the arrow at the end of the strip folds the panel, to leave all the room to the plots
 //   About      <section class="box" data-about> among the controls opens from a button of the top strip
 //   Loading    the empty boxes are there at once; while a line draws the mark of the app, the controls are printed in dots
-//              from the first to the last, each under its title; then the plots, from left to right
+//              from the first to the last, each under its title; then the plots, from left to right. In a page to read,
+//              <main data-print> does the same with its paragraphs
 //   Dots       inDots(canvas) prints what is in a canvas; the figures of a lesson do it when they come into view
 //              boxInDots(box) prints a box of the page, from the top down
 //   Large      <body data-large> gives each plot a button to take the place of all the others and of the controls;
@@ -105,11 +106,16 @@ const { inDots, boxInDots } = (() => {
         const edge = box.getBoundingClientRect(), x = edge.left + box.clientLeft, head = box.querySelector(':scope > .box-head');
         const y = head?.offsetHeight ? head.getBoundingClientRect().bottom : edge.top + box.clientTop, bottom = Math.min(edge.top + box.clientTop + box.scrollHeight, innerHeight);
         return print({ left: 0, top: y - edge.top - box.clientTop, width: box.clientWidth, height: bottom - y }, time, true, (ctx, colour) => {
+            const at = ({ left, top, width, height }) => [left - x, top - y, width, height];
             ctx.fillStyle = colour('--border');
-            for (const leaf of box.querySelectorAll(':not(:has(*))')) {
-                const { left, top, width, height } = leaf.getBoundingClientRect();
-                if (leaf.matches('canvas') && leaf.width && leaf.height) ctx.drawImage(leaf, left - x, top - y, width, height);
-                else ctx.fillRect(left - x, top - y, width, height);
+            for (const part of box.querySelectorAll('canvas, svg, img, button, input, select, textarea')) {
+                if (part.matches('canvas') && part.width && part.height) ctx.drawImage(part, ...at(part.getBoundingClientRect()));
+                else ctx.fillRect(...at(part.getBoundingClientRect()));
+            }
+            const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), words = document.createRange();
+            while (texts.nextNode()) {
+                words.selectNodeContents(texts.currentNode);
+                for (const line of words.getClientRects()) ctx.fillRect(...at(line));
             }
         }, cover => box.append(cover));
     }
@@ -118,7 +124,7 @@ const { inDots, boxInDots } = (() => {
 })();
 
 // The figures of a lesson, the first time they are seen
-addEventListener('load', () => {
+function printFigures(canvases) {
     const seen = new IntersectionObserver(entries => {
         for (const { target, isIntersecting } of entries) {
             if (!isIntersecting) continue;
@@ -126,8 +132,8 @@ addEventListener('load', () => {
             requestAnimationFrame(() => inDots(target)); // it draws itself when it comes into view
         }
     }, { threshold: 0.25 });
-    for (const canvas of document.querySelectorAll('figure[data-figure] canvas')) seen.observe(canvas);
-});
+    for (const canvas of canvases) seen.observe(canvas);
+}
 
 /* ---- Loading ---- */
 
@@ -167,6 +173,13 @@ addEventListener('load', () => {
         await wait(DRAW);
     })();
 
+    // MathJax, where there is one
+    async function formulas() {
+        const script = document.getElementById('MathJax-script');
+        while (script && !window.MathJax?.startup?.promise) await wait(20);
+        await window.MathJax?.startup?.promise;
+    }
+
     const seen = box => {
         const { top, bottom } = box.getBoundingClientRect();
         return Math.max(0, Math.min(bottom, innerHeight) - Math.max(top, 0));
@@ -193,9 +206,14 @@ addEventListener('load', () => {
     }
 
     document.addEventListener('DOMContentLoaded', async () => {
-        await Promise.race([document.fonts?.ready, wait(2500)]); // so the words do not change shape under the eyes
+        // So the words and the formulas do not change shape under the eyes
+        await Promise.race([Promise.all([document.fonts?.ready, formulas()]), wait(1500)]);
+        const figures = new Set(document.querySelectorAll('figure[data-figure] canvas'));
         if (!still) {
-            const boxes = [...document.querySelectorAll('.app-container .box, .cards > *')].filter(seen);
+            const parts = document.querySelectorAll('[data-print] > :not(.cards)');
+            for (const part of parts) if (!seen(part)) part.classList.add('ready'); // no one waits for what is out of sight
+            const boxes = [...document.querySelectorAll('.app-container .box, .cards > *, [data-print] > :not(.cards)')].filter(seen);
+            for (const canvas of figures) if (boxes.some(box => box.contains(canvas))) figures.delete(canvas);
             await fillControls(boxes.filter(box => box.closest('.sidebar')));
             await drawn;
             mark?.remove();
@@ -203,6 +221,7 @@ addEventListener('load', () => {
         }
         end();
         for (const box of document.querySelectorAll('.ready')) box.classList.remove('ready');
+        printFigures(figures);
     });
 }
 

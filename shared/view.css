@@ -103,6 +103,7 @@ html:not(:has(.app-container)) {
 
 .loading .app-container .box:not(.ready) *,
 .loading .cards > :not(.ready) *,
+.loading [data-print] > :not(.cards):not(.ready),
 .loading .sidebar:not(:has(.ready)) > .tabs > * {
     visibility: hidden !important;
 }
