@@ -80,7 +80,7 @@ a {
     visibility: hidden !important;
 }
 
-/* Three squares take turns, only if there is something to wait for */
+/* Three squares take turns, until the plot is filled: 0.24 s each, two beats of view.js */
 .loading main > .plot-container:first-of-type:not(.ready)::after {
     content: "";
     position: absolute;
@@ -88,8 +88,7 @@ a {
     left: calc(50% - 4px);
     width: 8px;
     height: 8px;
-    opacity: 0;
-    animation: turns 0.9s steps(1) 0.25s infinite;
+    animation: turns 0.72s steps(1) infinite;
 }
 
 .loading main > .plot-container {
@@ -98,19 +97,16 @@ a {
 
 @keyframes turns {
     0% {
-        opacity: 1;
         background: var(--border);
         box-shadow: -14px 0 var(--accent), 14px 0 var(--border);
     }
 
     33.3% {
-        opacity: 1;
         background: var(--accent);
         box-shadow: -14px 0 var(--border), 14px 0 var(--border);
     }
 
     66.6%, 100% {
-        opacity: 1;
         background: var(--border);
         box-shadow: -14px 0 var(--border), 14px 0 var(--accent);
     }

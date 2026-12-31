@@ -3,16 +3,19 @@
 //   Tabs       on a phone the boxes of the controls become tabs of one panel, always under the plots
 //              and the arrow at the end of the strip folds the panel, to leave all the room to the plots
 //   About      <section class="box" data-about> among the controls opens from a button of the top strip
-//   Loading    the empty boxes are there at once; when everything is ready they fill one after the other
+//   Loading    the empty boxes are there at once; three squares make a turn, then the boxes fill in time with them
 //   Full       <body data-full> gives each plot a button to fill the screen;
 //              <section class="plot-container" data-full="play-btn terms-slider"> keeps those controls at the bottom
 // The look is in view.css.
 
 /* ---- Loading ---- */
 
-// No fades and no movement: the page has its final shape from the first moment, and is filled one box at a time
+// No fades and no movement: the page has its final shape from the first moment, and is filled one box at a time.
+// The squares are in view.css: each has two beats
 {
-    const root = document.documentElement, STEP = 45; // ms from a box to the next
+    const root = document.documentElement, started = performance.now();
+    const BEAT = 120, TURN = 6 * BEAT; // ms from a box to the next, and for the three squares
+    const LONGEST = 900;               // for all the boxes: if they are many, they go faster
     const wait = ms => new Promise(done => setTimeout(done, ms));
     const end = () => root.classList.remove('loading');
     root.classList.add('loading');
@@ -25,9 +28,11 @@
                 const { top, height } = box.getBoundingClientRect();
                 return height && top < innerHeight;
             });
+            // The squares are only on the pages with a plot
+            if (document.querySelector('main > .plot-container')) await wait(started + TURN - performance.now());
             for (const box of boxes) {
                 box.classList.add('ready');
-                await wait(STEP);
+                await wait(Math.min(BEAT, LONGEST / boxes.length));
             }
         }
         end();
