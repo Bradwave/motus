@@ -4,7 +4,8 @@
 //              and the arrow at the end of the strip folds the panel, to leave all the room to the plots
 //   About      <section class="box" data-about> among the controls opens from a button of the top strip
 //   Loading    the empty boxes are there at once; the mark of the app is drawn while the controls fill, one for each
-//              stretch of the line; then the plots are drawn too, from left to right
+//              stretch of the line; then the plots are printed in dots, from left to right
+//   Dots       inDots(canvas) prints what is in a canvas; the figures of a lesson do it when they come into view
 //   Large      <body data-large> gives each plot a button to take the place of all the others and of the controls;
 //              <section class="plot-container" data-large="play-btn terms-slider"> keeps those few under it
 //   Full       a button of the top strip gives the app the whole screen
@@ -27,13 +28,86 @@ function viewLabel(button, title, shape) {
     button.querySelector('path').setAttribute('d', shape);
 }
 
+/* ---- Dots ---- */
+
+const noMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+// Prints a canvas like a picture on paper, from left to right: first dots of ink where there is something, then the dots
+// open and the canvas is there. No shades: a cell is ink, paper or open. Comes back when it is done
+const inDots = (() => {
+    const EDGE = 0.4; // how much of the width is between paper and ink, and then between ink and open
+    // In which order the 64 cells of a block of 8 × 8 change: each as far as it can be from the ones before
+    const ORDER = Array.from({ length: 64 }, (_, i) => {
+        const x = i & 7, y = i >> 3;
+        let v = 0;
+        for (let b = 0; b < 3; b++) v = v << 2 | ((x ^ y) >> b & 1) << 1 | y >> b & 1;
+        return (v + 0.5) / 64;
+    });
+    return (source, time = 450) => new Promise(done => {
+        const { width, height } = source.getBoundingClientRect(), cell = innerWidth < 600 ? 3 : 4, cols = Math.ceil(width / cell), rows = Math.ceil(height / cell);
+        if (noMotion.matches || !cols || !rows || !source.width || !source.height) return done();
+        const cover = document.createElement('canvas'), ctx = cover.getContext('2d', { willReadFrequently: true });
+        const css = getComputedStyle(document.documentElement);
+        const [paper, ink] = ['--bg', '--accent'].map(name => {
+            ctx.fillStyle = css.getPropertyValue(name).trim();
+            ctx.fillRect(0, 0, 1, 1);
+            return [...ctx.getImageData(0, 0, 1, 1).data];
+        });
+        Object.assign(cover, { width: cols, height: rows, className: 'dots' });
+        Object.assign(cover.style, { left: source.offsetLeft + 'px', top: source.offsetTop + 'px', width: cols * cell + 'px', height: rows * cell + 'px' });
+        cover.style.clipPath = `inset(0 ${cols * cell - width}px ${rows * cell - height}px 0)`; // the last cells may be cut
+
+        // How much there is in each cell: the distance from the colour of the paper, so that thin lines are seen too
+        ctx.fillStyle = `rgb(${paper.slice(0, 3)})`;
+        ctx.fillRect(0, 0, cols, rows);
+        ctx.imageSmoothingQuality = 'medium';
+        ctx.drawImage(source, 0, 0, width / cell, height / cell);
+        const image = ctx.getImageData(0, 0, cols, rows), d = image.data;
+        const tone = Float32Array.from({ length: cols * rows }, (_, i) => Math.max(...[0, 1, 2].map(c => Math.abs(d[4 * i + c] - paper[c]))) / 85);
+
+        function print(t) {
+            const front = t * (1 + 2 * EDGE);
+            for (let y = 0, i = 0; y < rows; y++) for (let x = 0; x < cols; x++, i++) {
+                const order = ORDER[(y & 7) << 3 | x & 7], here = (front - x / cols) / EDGE;
+                d.set(here - 1 > order ? [0, 0, 0, 0] : Math.min(1, here) * tone[i] > order ? ink : paper, 4 * i);
+            }
+            ctx.putImageData(image, 0, 0);
+        }
+        let first = 0;
+        const next = now => {
+            const t = (now - (first ||= now)) / time;
+            if (t >= 1 || !cover.isConnected) {
+                cover.remove();
+                return done();
+            }
+            print(t);
+            requestAnimationFrame(next);
+        };
+        print(0);
+        source.after(cover);
+        requestAnimationFrame(next);
+    });
+})();
+
+// The figures of a lesson, the first time they are seen
+addEventListener('load', () => {
+    const seen = new IntersectionObserver(entries => {
+        for (const { target, isIntersecting } of entries) {
+            if (!isIntersecting) continue;
+            seen.unobserve(target);
+            requestAnimationFrame(() => inDots(target)); // it draws itself when it comes into view
+        }
+    }, { threshold: 0.25 });
+    for (const canvas of document.querySelectorAll('figure[data-figure] canvas')) seen.observe(canvas);
+});
+
 /* ---- Loading ---- */
 
 // No fades and no movement: the page has its final shape from the first moment, and is filled one box at a time, first
 // the title and then the rest. Meanwhile a line draws the mark of the app where the first plot will be
 {
-    const root = document.documentElement, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const DRAW = 640, SWEEP = 320;  // ms for the mark, and for a plot from left to right, as in view.css
+    const root = document.documentElement, still = noMotion.matches;
+    const DRAW = 640;                // ms for the mark, as in view.css
     const BEAT = 100, LONGEST = 500; // ms from a box to the next, and for all of them: if they are many, they go faster
     const wait = ms => new Promise(done => setTimeout(done, ms));
     const end = () => root.classList.remove('loading');
@@ -63,11 +137,13 @@ function viewLabel(button, title, shape) {
         await wait(DRAW);
     })();
 
+    const prints = [];
     async function fill(boxes, time) {
         for (const box of boxes) {
             box.classList.add('titled');
             await wait(time / boxes.length / 2);
             box.classList.add('ready');
+            if (box.matches('.plot-container')) for (const canvas of box.querySelectorAll('.plot-body canvas')) prints.push(inDots(canvas));
             await wait(time / boxes.length / 2);
         }
     }
@@ -85,7 +161,7 @@ function viewLabel(button, title, shape) {
             await drawn;
             mark?.remove();
             await fill(others, pace(others.length));
-            if (others.some(box => box.matches('.plot-container'))) await wait(SWEEP - BEAT / 2);
+            await Promise.all(prints);
         }
         end();
         for (const box of document.querySelectorAll('.titled')) box.classList.remove('titled', 'ready');

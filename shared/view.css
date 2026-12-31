@@ -85,19 +85,17 @@ a {
     visibility: visible !important;
 }
 
-/* A plot is drawn as the mark was, by a pen that goes from left to right */
-.loading .plot-container.ready > .plot-body {
-    animation: sweep 0.32s steps(16) both;
-}
-
-@keyframes sweep {
-    from {
-        clip-path: inset(0 100% 0 0);
-    }
-
-    to {
-        clip-path: inset(0);
-    }
+/* What inDots prints, over a canvas and exactly as large */
+canvas.dots {
+    position: absolute;
+    right: auto;
+    bottom: auto;
+    max-width: none;
+    margin: 0;
+    border: 0;
+    background: none;
+    image-rendering: pixelated;
+    pointer-events: none;
 }
 
 /* The mark of the app, in outline, and a line that draws it. If there is still something to wait for, it starts again */
