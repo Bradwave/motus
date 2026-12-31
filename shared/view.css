@@ -1,11 +1,32 @@
 /* With view.js, the same file in stuff, fourier-tools, drawingfourier and motus: loading, fingers, phones, large plots */
 
+/* No system colours: neither on what is touched nor on the words that are selected */
+html {
+    -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
 button,
 label,
 summary,
 a {
-    -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
+}
+
+/* A finger that stays on them does not select them */
+button,
+label,
+summary,
+select,
+canvas,
+input[type="range"] {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
 }
 
 /* ---- Scrollbars: what may need one always keeps its room, so nothing changes size when it comes and goes ---- */
@@ -82,18 +103,18 @@ html:not(:has(.app-container)) {
 
 .loading .app-container .box:not(.ready) *,
 .loading .cards > :not(.ready) *,
-.loading .sidebar:not(:has(.titled)) > .tabs > * {
+.loading .sidebar:not(:has(.ready)) > .tabs > * {
     visibility: hidden !important;
 }
 
-.loading .app-container .box.titled > .box-head,
-.loading .app-container .box.titled > .box-head * {
-    visibility: visible !important;
+.loading .ready {
+    position: relative;
 }
 
-/* What inDots prints, over a canvas and exactly as large */
+/* What is printed, over a canvas or a box and exactly as large */
 canvas.dots {
     position: absolute;
+    z-index: 1;
     right: auto;
     bottom: auto;
     max-width: none;
@@ -135,7 +156,7 @@ canvas.dots {
 
 .app-mark .ink * {
     stroke-dasharray: 1;
-    animation: draw-mark 0.64s ease-in-out both, draw-mark 1.6s ease-in-out 1.5s infinite;
+    animation: draw-mark var(--draw) ease-in-out both, draw-mark 1.6s ease-in-out 1.7s infinite;
 }
 
 @keyframes draw-mark {

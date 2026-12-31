@@ -3,9 +3,10 @@
 //   Tabs       on a phone the boxes of the controls become tabs of one panel, always under the plots
 //              and the arrow at the end of the strip folds the panel, to leave all the room to the plots
 //   About      <section class="box" data-about> among the controls opens from a button of the top strip
-//   Loading    the empty boxes are there at once; the mark of the app is drawn while the controls fill, one for each
-//              stretch of the line; then the plots are printed in dots, from left to right
+//   Loading    the empty boxes are there at once; while a line draws the mark of the app, the controls are printed in dots
+//              from the first to the last, each under its title; then the plots, from left to right
 //   Dots       inDots(canvas) prints what is in a canvas; the figures of a lesson do it when they come into view
+//              boxInDots(box) prints a box of the page, from the top down
 //   Large      <body data-large> gives each plot a button to take the place of all the others and of the controls;
 //              <section class="plot-container" data-large="play-btn terms-slider"> keeps those few under it
 //   Full       a button of the top strip gives the app the whole screen
@@ -32,10 +33,10 @@ function viewLabel(button, title, shape) {
 
 const noMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-// Prints a canvas like a picture on paper, from left to right: first dots of ink where there is something, then the dots
-// open and the canvas is there. No shades: a cell is ink, paper or open. Comes back when it is done
-const inDots = (() => {
-    const EDGE = 0.4; // how much of the width is between paper and ink, and then between ink and open
+// Something is printed like a picture on paper: first dots of ink where there is something, then the dots open and it is
+// there. No shades: a cell is ink, paper or open. Both come back when it is done
+const { inDots, boxInDots } = (() => {
+    const EDGE = 0.4; // how much of the way is between paper and ink, and then between ink and open
     // In which order the 64 cells of a block of 8 × 8 change: each as far as it can be from the ones before
     const ORDER = Array.from({ length: 64 }, (_, i) => {
         const x = i & 7, y = i >> 3;
@@ -43,32 +44,36 @@ const inDots = (() => {
         for (let b = 0; b < 3; b++) v = v << 2 | ((x ^ y) >> b & 1) << 1 | y >> b & 1;
         return (v + 0.5) / 64;
     });
-    return (source, time = 450) => new Promise(done => {
-        const { width, height } = source.getBoundingClientRect(), cell = innerWidth < 600 ? 3 : 4, cols = Math.ceil(width / cell), rows = Math.ceil(height / cell);
-        if (noMotion.matches || !cols || !rows || !source.width || !source.height) return done();
+
+    // Covers a place, { left, top, width, height } in the box where put() leaves the cover, and opens it from left to right
+    // or from the top down. sketch(ctx, colour) draws what is under it, in the pixels of the page
+    const print = ({ left, top, width, height }, time, down, sketch, put) => new Promise(done => {
+        const cell = innerWidth < 600 ? 3 : 4, cols = Math.ceil(width / cell), rows = Math.ceil(height / cell);
+        if (noMotion.matches || cols < 1 || rows < 1) return done();
         const cover = document.createElement('canvas'), ctx = cover.getContext('2d', { willReadFrequently: true });
-        const css = getComputedStyle(document.documentElement);
+        const css = getComputedStyle(document.documentElement), colour = name => css.getPropertyValue(name).trim();
         const [paper, ink] = ['--bg', '--accent'].map(name => {
-            ctx.fillStyle = css.getPropertyValue(name).trim();
+            ctx.fillStyle = colour(name);
             ctx.fillRect(0, 0, 1, 1);
             return [...ctx.getImageData(0, 0, 1, 1).data];
         });
         Object.assign(cover, { width: cols, height: rows, className: 'dots' });
-        Object.assign(cover.style, { left: source.offsetLeft + 'px', top: source.offsetTop + 'px', width: cols * cell + 'px', height: rows * cell + 'px' });
+        Object.assign(cover.style, { left: left + 'px', top: top + 'px', width: cols * cell + 'px', height: rows * cell + 'px' });
         cover.style.clipPath = `inset(0 ${cols * cell - width}px ${rows * cell - height}px 0)`; // the last cells may be cut
 
         // How much there is in each cell: the distance from the colour of the paper, so that thin lines are seen too
         ctx.fillStyle = `rgb(${paper.slice(0, 3)})`;
         ctx.fillRect(0, 0, cols, rows);
         ctx.imageSmoothingQuality = 'medium';
-        ctx.drawImage(source, 0, 0, width / cell, height / cell);
+        ctx.scale(1 / cell, 1 / cell);
+        sketch(ctx, colour);
         const image = ctx.getImageData(0, 0, cols, rows), d = image.data;
         const tone = Float32Array.from({ length: cols * rows }, (_, i) => Math.max(...[0, 1, 2].map(c => Math.abs(d[4 * i + c] - paper[c]))) / 85);
 
-        function print(t) {
+        function step(t) {
             const front = t * (1 + 2 * EDGE);
             for (let y = 0, i = 0; y < rows; y++) for (let x = 0; x < cols; x++, i++) {
-                const order = ORDER[(y & 7) << 3 | x & 7], here = (front - x / cols) / EDGE;
+                const order = ORDER[(y & 7) << 3 | x & 7], here = (front - (down ? y / rows : x / cols)) / EDGE;
                 d.set(here - 1 > order ? [0, 0, 0, 0] : Math.min(1, here) * tone[i] > order ? ink : paper, 4 * i);
             }
             ctx.putImageData(image, 0, 0);
@@ -80,13 +85,36 @@ const inDots = (() => {
                 cover.remove();
                 return done();
             }
-            print(t);
+            step(t);
             requestAnimationFrame(next);
         };
-        print(0);
-        source.after(cover);
+        step(0);
+        put(cover);
         requestAnimationFrame(next);
     });
+
+    function inDots(source, time = 550) {
+        const { width, height } = source.getBoundingClientRect();
+        if (!source.width || !source.height) return Promise.resolve();
+        return print({ left: source.offsetLeft, top: source.offsetTop, width, height }, time, false,
+            ctx => ctx.drawImage(source, 0, 0, width, height), cover => source.after(cover));
+    }
+
+    // The title is there from the beginning. The ink is where the controls and the words will be
+    function boxInDots(box, time = 550) {
+        const edge = box.getBoundingClientRect(), x = edge.left + box.clientLeft, head = box.querySelector(':scope > .box-head');
+        const y = head?.offsetHeight ? head.getBoundingClientRect().bottom : edge.top + box.clientTop, bottom = Math.min(edge.top + box.clientTop + box.scrollHeight, innerHeight);
+        return print({ left: 0, top: y - edge.top - box.clientTop, width: box.clientWidth, height: bottom - y }, time, true, (ctx, colour) => {
+            ctx.fillStyle = colour('--border');
+            for (const leaf of box.querySelectorAll(':not(:has(*))')) {
+                const { left, top, width, height } = leaf.getBoundingClientRect();
+                if (leaf.matches('canvas') && leaf.width && leaf.height) ctx.drawImage(leaf, left - x, top - y, width, height);
+                else ctx.fillRect(left - x, top - y, width, height);
+            }
+        }, cover => box.append(cover));
+    }
+
+    return { inDots, boxInDots };
 })();
 
 // The figures of a lesson, the first time they are seen
@@ -103,19 +131,20 @@ addEventListener('load', () => {
 
 /* ---- Loading ---- */
 
-// No fades and no movement: the page has its final shape from the first moment, and is filled one box at a time, first
-// the title and then the rest. Meanwhile a line draws the mark of the app where the first plot will be
+// No fades and no movement: the page has its final shape from the first moment, and is filled one box at a time. Meanwhile
+// a line draws the mark of the app where the first plot will be
 {
     const root = document.documentElement, still = noMotion.matches;
-    const DRAW = 640;                // ms for the mark, as in view.css
-    const BEAT = 100, LONGEST = 500; // ms from a box to the next, and for all of them: if they are many, they go faster
+    const DRAW = 780;               // ms for the mark
+    const CONTROLS = 850;           // ms for all the controls, which are printed one after the other
+    const STEP = 170, OTHERS = 800; // ms from a plot or a card to the next, and at most for all of them
     const wait = ms => new Promise(done => setTimeout(done, ms));
     const end = () => root.classList.remove('loading');
     root.classList.add('loading');
     setTimeout(end, 8000); // whatever goes wrong, the page is there
 
     // As soon as the page has a plot and a logo, well before the scripts are ready
-    let mark = null, done = 0;
+    let mark = null, drawnAt = 0;
     const drawn = (async () => {
         let plot, logo;
         while (!still && !(plot && logo)) {
@@ -130,41 +159,50 @@ addEventListener('load', () => {
         mark.setAttribute('class', 'app-mark');
         mark.setAttribute('viewBox', '0 0 64 64');
         mark.setAttribute('aria-hidden', 'true');
+        mark.style.setProperty('--draw', DRAW + 'ms');
         mark.innerHTML = `<g>${logo.innerHTML}</g><g class="ink">${logo.innerHTML}</g>`;
         for (const line of mark.querySelectorAll('.ink *')) line.setAttribute('pathLength', 1);
         plot.append(mark);
-        done = performance.now() + DRAW;
+        drawnAt = performance.now() + DRAW;
         await wait(DRAW);
     })();
 
-    const prints = [];
-    async function fill(boxes, time) {
-        for (const box of boxes) {
-            box.classList.add('titled');
-            await wait(time / boxes.length / 2);
+    const seen = box => {
+        const { top, bottom } = box.getBoundingClientRect();
+        return Math.max(0, Math.min(bottom, innerHeight) - Math.max(top, 0));
+    };
+
+    // One pen for all of them, always at the same speed
+    async function fillControls(boxes) {
+        const time = Math.max(CONTROLS, drawnAt - performance.now()), heights = boxes.map(seen), all = heights.reduce((a, b) => a + b, 0);
+        for (const [i, box] of boxes.entries()) {
             box.classList.add('ready');
-            if (box.matches('.plot-container')) for (const canvas of box.querySelectorAll('.plot-body canvas')) prints.push(inDots(canvas));
-            await wait(time / boxes.length / 2);
+            await boxInDots(box, time * heights[i] / all);
         }
+    }
+
+    async function fillOthers(boxes) {
+        const step = Math.min(STEP, OTHERS / boxes.length), prints = [];
+        for (const box of boxes) {
+            const plots = box.matches('.plot-container') ? [...box.querySelectorAll('.plot-body canvas')] : [];
+            box.classList.add('ready');
+            prints.push(...plots.length ? plots.map(plot => inDots(plot)) : [boxInDots(box)]);
+            await wait(step);
+        }
+        await Promise.all(prints);
     }
 
     document.addEventListener('DOMContentLoaded', async () => {
         await Promise.race([document.fonts?.ready, wait(2500)]); // so the words do not change shape under the eyes
         if (!still) {
-            const boxes = [...document.querySelectorAll('.app-container .box, .cards > *')].filter(box => {
-                const { top, height } = box.getBoundingClientRect();
-                return height && top < innerHeight;
-            });
-            const controls = boxes.filter(box => box.closest('.sidebar')), others = boxes.filter(box => !box.closest('.sidebar'));
-            const pace = many => Math.min(LONGEST, BEAT * many);
-            await fill(controls, Math.max(pace(controls.length), Math.min(done - performance.now(), 2 * pace(controls.length))));
+            const boxes = [...document.querySelectorAll('.app-container .box, .cards > *')].filter(seen);
+            await fillControls(boxes.filter(box => box.closest('.sidebar')));
             await drawn;
             mark?.remove();
-            await fill(others, pace(others.length));
-            await Promise.all(prints);
+            await fillOthers(boxes.filter(box => !box.closest('.sidebar')));
         }
         end();
-        for (const box of document.querySelectorAll('.titled')) box.classList.remove('titled', 'ready');
+        for (const box of document.querySelectorAll('.ready')) box.classList.remove('ready');
     });
 }
 
