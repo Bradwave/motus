@@ -54,7 +54,7 @@ function follow(id) {
         syncDialog.close();
     });
     connection.on('data', data => {
-        if (data.type !== 'sync_state' || !following) return;
+        if (data?.type !== 'sync_state' || !Number.isFinite(data.x) || !Number.isFinite(data.t) || !following) return;
         app.ball.x = data.x;
         if (data.isRec) {
             if (!recording) {
