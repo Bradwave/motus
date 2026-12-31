@@ -229,6 +229,7 @@ a {
     .sidebar:has(> .tabs) {
         flex: 0 0 auto;
         gap: 0;
+        height: var(--level, auto);
         max-height: 46dvh;
         padding: 0;
         overscroll-behavior: contain;
@@ -310,6 +311,7 @@ a {
     /* Folded, only the strip is left: a tab opens it again */
     .sidebar-collapsed .sidebar:has(> .tabs) {
         display: flex;
+        height: auto;
     }
 
     .sidebar-collapsed .tabs {
@@ -388,6 +390,7 @@ a {
 
     .app-container > .sidebar:has(> .tabs) {
         order: 0;
+        height: auto;
         max-height: none;
         border-top: 0;
         border-right: 1px solid var(--border);
@@ -440,6 +443,20 @@ a {
     flex: none;
     width: 2.4rem;
     height: 2.4rem;
+}
+
+.only-full {
+    display: none;
+}
+
+.full-bar .only-full {
+    display: inline-flex;
+}
+
+/* A small plot can be the control of a large one */
+.plot-container.full .full-bar .plot-body {
+    flex: 0 0 100%;
+    height: clamp(5rem, 18dvh, 9rem);
 }
 
 .full-bar .row {

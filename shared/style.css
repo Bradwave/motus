@@ -360,26 +360,62 @@ body:not(.sidebar-collapsed) .plots-wrapper {
     margin-top: 0.5rem;
 }
 
-.checks {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0 0.7rem;
+/* What to show: an icon and its word, four on the first line and the others on the second */
+.toggles {
+    display: flex;
+    flex-wrap: wrap;
     margin-top: 0.35rem;
-    font: 0.75rem/1.4 var(--mono);
-    color: var(--muted);
+    padding: 0 0 1px 1px;
 }
 
-.checks label {
+.toggles label {
+    position: relative;
     display: flex;
+    flex: 1 0 22%;
+    flex-direction: column;
     align-items: center;
-    gap: 0.5rem;
-    min-height: 1.6rem;
+    justify-content: center;
+    gap: 0.35rem;
+    height: 3rem;
+    margin: 0 0 -1px -1px;
+    border: 1px solid var(--border);
+    font: 0.64rem/1 var(--mono);
     white-space: nowrap;
+    color: var(--muted);
     cursor: pointer;
 }
 
-.checks label:hover {
-    color: var(--ink);
+.toggles .ic {
+    width: 19px;
+    height: 19px;
+}
+
+.toggles input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+}
+
+.toggles label:has(:checked) {
+    z-index: 1;
+    border-color: var(--accent);
+    background: var(--accent-wash);
+    color: var(--accent);
+}
+
+@media (hover: hover) {
+    .toggles label:hover {
+        z-index: 2;
+        border-color: var(--accent);
+        color: var(--accent);
+    }
+}
+
+.toggles label:has(:focus-visible) {
+    z-index: 3;
+    outline: 2px solid var(--accent);
 }
 
 .about {
@@ -830,7 +866,6 @@ dialog #sync-status:empty {
     .btn,
     .join input,
     .row,
-    .checks label,
     input[type="range"] {
         min-height: 2.25rem;
     }
