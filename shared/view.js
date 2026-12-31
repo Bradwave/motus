@@ -236,20 +236,35 @@ addEventListener('DOMContentLoaded', () => {
         });
         tabs()[n].scrollIntoView({ block: 'nearest', inline: 'nearest' });
         panel.scrollTop = 0;
+        level();
         requestAnimationFrame(() => dispatchEvent(new Event('resize'))); // what was hidden had no size
     }
-    // One height for every tab, that of the longest (up to the limit in view.css): changing tab moves nothing
+    // Tabs of a similar height share one, that of the longest of them, so going from one to the other moves nothing.
+    // A longer tab gets the height it needs, up to the limit in view.css
+    const ALIKE = 96;
+    let given = 0;
     function level() {
         if (!phone.matches || folded()) return;
-        const all = boxes();
-        let most = 0;
-        for (const box of all) {
+        const all = boxes(), scrolled = panel.scrollTop;
+        const needs = all.map(box => {
             all.forEach(other => other.classList.toggle('chosen', other === box));
-            most = Math.max(most, box.offsetHeight);
-        }
+            return box.offsetHeight;
+        });
         all.forEach((box, i) => box.classList.toggle('chosen', i === chosen));
-        panel.style.setProperty('--level', strip.offsetHeight + most + 'px');
+        given = 0;
+        for (const need of [...needs].sort((a, b) => b - a)) {
+            if (need < needs[chosen]) break;
+            if (!given || given - need > ALIKE) given = need;
+        }
+        panel.style.setProperty('--level', strip.offsetHeight + given + 'px');
+        panel.scrollTop = scrolled;
     }
+    // An open tab can grow (one more wave), but gets smaller only at the next change: nothing moves under a finger
+    const grows = new ResizeObserver(() => {
+        if (!phone.matches || folded() || !(boxes()[chosen]?.offsetHeight > given)) return;
+        level();
+        requestAnimationFrame(() => dispatchEvent(new Event('resize')));
+    });
     function arrange() {
         for (const { plot, home } of guests) {
             if (phone.matches) panel.querySelector(':scope > .box').after(plot);
@@ -267,7 +282,7 @@ addEventListener('DOMContentLoaded', () => {
             return tab;
         }), ...main ? [folder] : []);
         choose(0);
-        level();
+        for (const box of boxes()) grows.observe(box);
     }
     strip.addEventListener('keydown', e => {
         const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key], many = tabs().length;

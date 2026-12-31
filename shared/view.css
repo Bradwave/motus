@@ -242,7 +242,7 @@ a {
         flex: 0 0 auto;
         gap: 0;
         height: var(--level, auto);
-        max-height: 46dvh;
+        max-height: clamp(46dvh, 100dvh - 21rem, 56dvh);
         padding: 0;
         overscroll-behavior: contain;
     }
@@ -357,6 +357,10 @@ a {
     .sidebar:has(> .tabs) > .box > .box-body,
     .sidebar:has(> .tabs) > .box > .collapsible-content > .box-body:first-child {
         padding-top: 0.45rem;
+    }
+
+    .sidebar > .plot-container {
+        flex: none;
     }
 
     .sidebar > .plot-container .plot-body {
