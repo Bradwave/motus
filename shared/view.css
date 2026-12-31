@@ -8,6 +8,12 @@ a {
     touch-action: manipulation;
 }
 
+/* ---- Scrollbars: what may need one always keeps its room, so nothing changes size when it comes and goes ---- */
+
+html:not(:has(.app-container)) {
+    overflow-y: scroll;
+}
+
 .tabs {
     display: none;
 }
@@ -262,6 +268,7 @@ canvas.dots {
         height: var(--level, auto);
         max-height: clamp(46dvh, 100dvh - 21rem, 56dvh);
         padding: 0;
+        overflow-y: scroll;
         overscroll-behavior: contain;
     }
 
@@ -270,6 +277,7 @@ canvas.dots {
         flex: 0 0 auto;
         max-height: 46dvh;
         padding: 2.5rem 0 0;
+        overflow-y: scroll;
     }
 
     .loading .sidebar:not(:has(> .tabs)) > .box {
