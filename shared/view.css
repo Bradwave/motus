@@ -1,0 +1,394 @@
+/* With view.js, the same file in stuff, fourier-tools, drawingfourier and motus: fingers, phones, full screen */
+
+button,
+label,
+summary,
+a {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+}
+
+.tabs {
+    display: none;
+}
+
+/* ---- Loading: the boxes are already in their places, and empty ---- */
+
+.loading .app-container .box:not(.ready) *,
+.loading .cards > :not(.ready) *,
+.loading .sidebar:not(:has(.ready)) > .tabs > * {
+    visibility: hidden !important;
+}
+
+/* Three squares take turns, only if there is something to wait for */
+.loading main > .plot-container:first-of-type:not(.ready)::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - 4px);
+    left: calc(50% - 4px);
+    width: 8px;
+    height: 8px;
+    opacity: 0;
+    animation: turns 0.9s steps(1) 0.25s infinite;
+}
+
+.loading main > .plot-container {
+    position: relative;
+}
+
+@keyframes turns {
+    0% {
+        opacity: 1;
+        background: var(--border);
+        box-shadow: -14px 0 var(--accent), 14px 0 var(--border);
+    }
+
+    33.3% {
+        opacity: 1;
+        background: var(--accent);
+        box-shadow: -14px 0 var(--border), 14px 0 var(--border);
+    }
+
+    66.6%, 100% {
+        opacity: 1;
+        background: var(--border);
+        box-shadow: -14px 0 var(--border), 14px 0 var(--accent);
+    }
+}
+
+/* ---- The button that hides the controls has its name, where there is room ---- */
+
+@media (min-width: 769px) {
+    #toggle-sidebar-btn {
+        gap: 0.45rem;
+        width: auto;
+        padding: 0 0.5rem;
+        border-color: var(--border);
+        font: 0.75rem/1 var(--mono);
+    }
+
+    #toggle-sidebar-btn::after {
+        content: "Controls";
+    }
+
+    #toggle-sidebar-btn[aria-expanded="true"] {
+        color: var(--accent);
+    }
+}
+
+/* ---- Fingers ---- */
+
+/* The row takes the touch in place of its slider, and leaves the vertical movements to the page */
+@media (pointer: coarse) {
+    input[type="range"],
+    input.double-slider-input,
+    input.double-slider-input::-webkit-slider-thumb {
+        pointer-events: none;
+    }
+
+    input.double-slider-input::-moz-range-thumb {
+        pointer-events: none;
+    }
+
+    :has(> input[type="range"]),
+    :has(> input[type="range"]) > * {
+        touch-action: pan-y;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+        width: 15px;
+        height: 15px;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+        width: 15px;
+        height: 15px;
+    }
+
+    input.double-slider-input::-webkit-slider-thumb {
+        width: 7px;
+        height: 19px;
+    }
+
+    input.double-slider-input::-moz-range-thumb {
+        width: 7px;
+        height: 19px;
+    }
+
+    input[type="range"].moving::-webkit-slider-thumb {
+        outline: 3px solid var(--accent-wash);
+    }
+
+    /* Under 16 pixels an iPhone zooms the page to write in a field */
+    input[type="text"],
+    input[type="number"],
+    select {
+        font-size: 16px;
+    }
+
+    .icon-btn {
+        width: 2.2rem;
+        height: 2.2rem;
+    }
+
+    /* Two fingers do it better */
+    [data-zoom="in"],
+    [data-zoom="out"] {
+        display: none;
+    }
+}
+
+/* A finger leaves no pointer behind: what was pressed does not stay lit */
+@media (hover: none) {
+    .icon-btn:hover {
+        border-color: transparent;
+        background: none;
+        color: var(--muted);
+    }
+
+    .btn:not([aria-pressed="true"], .main):hover {
+        border-color: var(--border);
+        color: var(--muted);
+    }
+
+    .icon-btn:active,
+    .btn:not([aria-pressed="true"], .main):active {
+        border-color: var(--accent);
+        background: var(--accent-wash);
+        color: var(--accent);
+    }
+}
+
+/* ---- Phones: one panel of tabs under the plots ---- */
+
+@media (max-width: 768px), (max-height: 480px) and (max-width: 1000px) and (pointer: coarse) {
+    .topbar a:has(> .logo) {
+        display: flex;
+    }
+
+    .sidebar:has(> .tabs) {
+        flex: 0 0 auto;
+        gap: 0;
+        max-height: 46dvh;
+        padding: 0;
+        overscroll-behavior: contain;
+    }
+
+    /* The same room before the tabs are made */
+    .loading .sidebar:not(:has(> .tabs)) {
+        flex: 0 0 auto;
+        max-height: 46dvh;
+        padding: 2.5rem 0 0;
+    }
+
+    .loading .sidebar:not(:has(> .tabs)) > .box {
+        width: 100%;
+        border: 0;
+    }
+
+    .loading .sidebar:not(:has(> .tabs)) > .box ~ .box,
+    .loading .sidebar:not(:has(> .tabs)) .box-head {
+        display: none;
+    }
+
+    .tabs {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        display: flex;
+        flex: none;
+        overflow: auto hidden;
+        border-bottom: 1px solid var(--border);
+        background: var(--bg);
+        scrollbar-width: none;
+    }
+
+    .tabs::-webkit-scrollbar {
+        display: none;
+    }
+
+    .tabs button {
+        flex: 1 0 auto;
+        min-height: 2.5rem;
+        padding: 0 0.7rem;
+        border-bottom: 2px solid transparent;
+        font: 0.75rem/1 var(--mono);
+        white-space: nowrap;
+        color: var(--muted);
+    }
+
+    .tabs button:focus-visible {
+        outline-offset: -2px;
+    }
+
+    .tabs [aria-selected="true"] {
+        border-color: var(--accent);
+        color: var(--accent);
+    }
+
+    /* At the end of the strip, always in sight: the arrow that folds the panel */
+    .tabs .folder {
+        position: sticky;
+        right: 0;
+        display: grid;
+        flex: none;
+        place-content: center;
+        width: 2.9rem;
+        margin-left: auto;
+        border-left: 1px solid var(--border);
+        background: var(--bg);
+    }
+
+    .sidebar-collapsed .folder .ic {
+        transform: rotate(180deg);
+    }
+
+    .topbar #toggle-sidebar-btn {
+        display: none;
+    }
+
+    /* Folded, only the strip is left: a tab opens it again */
+    .sidebar-collapsed .sidebar:has(> .tabs) {
+        display: flex;
+    }
+
+    .sidebar-collapsed .tabs {
+        border-bottom: 0;
+    }
+
+    .sidebar-collapsed .tabs [aria-selected="true"] {
+        border-color: transparent;
+        color: var(--muted);
+    }
+
+    .sidebar:has(> .tabs) > .box {
+        width: 100%;
+        border: 0;
+    }
+
+    .sidebar-collapsed .sidebar:has(> .tabs) > .box.chosen {
+        display: none;
+    }
+
+    .sidebar:has(> .tabs) > .box:not(.chosen),
+    .sidebar:has(> .tabs) > .box:not(.plot-container) > .box-head {
+        display: none;
+    }
+
+    /* The tab opens the section: there is nothing left to fold */
+    .sidebar:has(> .tabs) .collapsible-content {
+        display: block;
+    }
+
+    .sidebar:has(> .tabs) > .box > .box-body,
+    .sidebar:has(> .tabs) > .box > .collapsible-content > .box-body:first-child {
+        padding-top: 0.45rem;
+    }
+
+    .sidebar > .plot-container .plot-body {
+        flex: none;
+        height: min(15rem, 32dvh);
+    }
+}
+
+/* A phone on its side: plots and controls next to each other, both as high as they can be */
+@media (max-height: 480px) and (min-width: 560px) and (max-width: 1000px) and (pointer: coarse) {
+    .topbar {
+        height: 2.5rem;
+        padding-block: 0;
+    }
+
+    .row,
+    .checks label,
+    .btn {
+        min-height: 2.1rem;
+    }
+
+    input[type="range"] {
+        height: 2.1rem;
+    }
+
+    .app-container:has(> .sidebar > .tabs) {
+        display: grid;
+        grid-template-columns: minmax(16rem, 38%) minmax(0, 1fr);
+    }
+
+    .sidebar-collapsed .app-container:has(> .sidebar > .tabs) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .sidebar-collapsed .sidebar:has(> .tabs),
+    .tabs .folder {
+        display: none;
+    }
+
+    .topbar #toggle-sidebar-btn {
+        display: inline-flex;
+    }
+
+    .app-container > .sidebar:has(> .tabs) {
+        order: 0;
+        max-height: none;
+        border-top: 0;
+        border-right: 1px solid var(--border);
+    }
+
+    .app-container > .sidebar:has(> .tabs) > .box {
+        width: 100%;
+    }
+}
+
+/* ---- Full screen ---- */
+
+.plot-container.full {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    border: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background: var(--bg);
+}
+
+.has-full {
+    overflow: hidden;
+}
+
+.plot-container.full .plot-body {
+    flex: 1;
+    height: auto;
+    max-height: none;
+}
+
+.plot-container.full .picture-btn {
+    display: inline-flex;
+    opacity: 1;
+}
+
+.full-bar {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem 0.3rem;
+    padding: 0.35rem var(--inset);
+    border-top: 1px solid var(--border);
+}
+
+.full-bar .icon-btn,
+.full-bar .btn {
+    flex: none;
+    width: 2.4rem;
+    height: 2.4rem;
+}
+
+.full-bar .row {
+    flex: 1 1 13.5rem;
+    grid-template-columns: auto minmax(0, 1fr) 3rem;
+    max-width: 26rem;
+    padding-inline: 0.4rem;
+}
+
+.full-bar .row.playing {
+    grid-template-columns: auto minmax(0, 1fr) 3.2rem auto;
+}

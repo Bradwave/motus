@@ -1,0 +1,252 @@
+// The same file in stuff, fourier-tools, drawingfourier and motus: what a small screen and a finger need.
+//   Sliders    a finger that scrolls the page over a slider does not move it
+//   Tabs       on a phone the boxes of the controls become tabs of one panel, always under the plots
+//              and the arrow at the end of the strip folds the panel, to leave all the room to the plots
+//   Loading    the empty boxes are there at once; when everything is ready they fill one after the other
+//   Full       <body data-full> gives each plot a button to fill the screen;
+//              <section class="plot-container" data-full="play-btn terms-slider"> keeps those controls at the bottom
+// The look is in view.css.
+
+/* ---- Loading ---- */
+
+// No fades and no movement: the page has its final shape from the first moment, and is filled one box at a time
+{
+    const root = document.documentElement, STEP = 45; // ms from a box to the next
+    const wait = ms => new Promise(done => setTimeout(done, ms));
+    const end = () => root.classList.remove('loading');
+    root.classList.add('loading');
+    setTimeout(end, 8000); // whatever goes wrong, the page is there
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        await Promise.race([document.fonts?.ready, wait(2500)]); // so the words do not change shape under the eyes
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            const boxes = [...document.querySelectorAll('.app-container .box, .cards > *')].filter(box => {
+                const { top, height } = box.getBoundingClientRect();
+                return height && top < innerHeight;
+            });
+            for (const box of boxes) {
+                box.classList.add('ready');
+                await wait(STEP);
+            }
+        }
+        end();
+        for (const box of document.querySelectorAll('.ready')) box.classList.remove('ready');
+    });
+}
+
+/* ---- Sliders ---- */
+
+// With a finger the slider itself does not get the touch (view.css): its row does, and lets the page scroll up and
+// down. Only a movement to the side, or a clean tap, changes the value; and the handle never jumps under the finger
+{
+    const SLOP = 6;
+    let held = null, tapped = null, swallow = false;
+
+    const guarded = input => getComputedStyle(input).pointerEvents === 'none' && !input.disabled;
+
+    // The slider under a point: of two on the same line, the one with the nearest handle
+    function under(e) {
+        let best = null;
+        for (const input of e.target.parentElement ? document.querySelectorAll('input[type="range"]') : []) {
+            if (!input.parentElement.contains(e.target) || e.target.closest('button, a, input:not([type="range"])')) continue;
+            const box = input.getBoundingClientRect();
+            if (!box.width || e.clientX < box.left - 8 || e.clientX > box.right + 8 || e.clientY < box.top - 4 || e.clientY > box.bottom + 4) continue;
+            if (!guarded(input)) continue;
+            const min = +input.min || 0, max = input.max === '' ? 100 : +input.max;
+            const far = Math.abs(e.clientX - box.left - (input.value - min) / (max - min) * box.width);
+            if (!best || far < best.far) best = { input, box, min, max, far };
+        }
+        return best;
+    }
+
+    function set({ input }, value) {
+        const before = input.value;
+        input.value = value;
+        if (input.value !== before) input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    const settle = ({ input }) => input.dispatchEvent(new Event('change', { bubbles: true }));
+
+    document.addEventListener('pointerdown', e => {
+        tapped = null;
+        swallow = false;
+        if (!e.isPrimary) { held = null; return; } // two fingers: a zoom
+        if (e.button) return;
+        const found = under(e);
+        held = found && { ...found, id: e.pointerId, x: e.clientX, y: e.clientY, from: +found.input.value, moving: false };
+    });
+    document.addEventListener('pointermove', e => {
+        if (!held || e.pointerId !== held.id) return;
+        const dx = e.clientX - held.x, dy = e.clientY - held.y;
+        if (!held.moving) {
+            if (Math.abs(dx) < SLOP && Math.abs(dy) < SLOP) return;
+            if (Math.abs(dy) > Math.abs(dx)) { held = null; return; }
+            Object.assign(held, { moving: true, x: e.clientX });
+            held.input.classList.add('moving');
+            return;
+        }
+        set(held, held.from + dx / held.box.width * (held.max - held.min));
+    });
+    for (const type of ['pointerup', 'pointercancel']) {
+        document.addEventListener(type, e => {
+            if (!held || e.pointerId !== held.id) return;
+            held.input.classList.remove('moving');
+            if (held.moving) { settle(held); swallow = true; }
+            else if (type === 'pointerup') tapped = held;
+            held = null;
+        });
+    }
+    // The browser sends no click when a tap only stops a page that was still scrolling
+    document.addEventListener('click', e => {
+        if (tapped && e.isTrusted) {
+            const { box, min, max } = tapped;
+            e.preventDefault();
+            set(tapped, min + Math.max(0, Math.min(1, (e.clientX - box.left) / box.width)) * (max - min));
+            settle(tapped);
+        } else if (swallow) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        tapped = null;
+        swallow = false;
+    }, true);
+}
+
+/* ---- Tabs ---- */
+
+addEventListener('DOMContentLoaded', () => {
+    const panel = document.querySelector('.sidebar');
+    if (!panel || panel.querySelectorAll(':scope > .box').length < 2) return;
+    const phone = matchMedia('(max-width: 768px), (max-height: 480px) and (max-width: 1000px) and (pointer: coarse)'), strip = document.createElement('div');
+    strip.className = 'tabs';
+    strip.setAttribute('role', 'tablist');
+    panel.prepend(strip);
+
+    // A plot that is also a control (data-tab) is with the controls on a phone, and with the plots on a large screen
+    const guests = [...document.querySelectorAll('.plot-container[data-tab]')].map(plot => {
+        const home = document.createComment('');
+        plot.before(home);
+        return { plot, home };
+    });
+    let chosen = 0;
+
+    // The arrow folds and opens the panel: it presses the button of the top strip, which each app looks after
+    const main = document.getElementById('toggle-sidebar-btn'), folder = document.createElement('button');
+    const folded = () => document.body.classList.contains('sidebar-collapsed');
+    folder.type = 'button';
+    folder.className = 'folder';
+    folder.innerHTML = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M5 9L12 16L19 9"/></svg>';
+    folder.addEventListener('click', () => main.click());
+    const says = () => {
+        folder.title = folded() ? 'Show controls' : 'Hide controls';
+        folder.setAttribute('aria-label', folder.title);
+        folder.setAttribute('aria-expanded', !folded());
+    };
+    says();
+    let was = folded();
+    new MutationObserver(() => {
+        if (folded() === was) return;
+        was = folded();
+        says();
+        requestAnimationFrame(() => dispatchEvent(new Event('resize'))); // the plots take the new room
+    }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    const tabs = () => [...strip.querySelectorAll('[role="tab"]')];
+
+    const boxes = () => [...panel.querySelectorAll(':scope > .box')];
+    function choose(n) {
+        chosen = n;
+        boxes().forEach((box, i) => box.classList.toggle('chosen', i === n));
+        tabs().forEach((tab, i) => {
+            tab.setAttribute('aria-selected', i === n);
+            tab.tabIndex = i === n ? 0 : -1;
+        });
+        tabs()[n].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        panel.scrollTop = 0;
+        requestAnimationFrame(() => dispatchEvent(new Event('resize'))); // what was hidden had no size
+    }
+    function arrange() {
+        for (const { plot, home } of guests) {
+            if (phone.matches) panel.querySelector(':scope > .box').after(plot);
+            else home.after(plot);
+        }
+        strip.replaceChildren(...boxes().map((box, i) => {
+            const tab = document.createElement('button'), title = box.querySelector('h2');
+            tab.type = 'button';
+            tab.setAttribute('role', 'tab');
+            tab.textContent = box.dataset.tab || title.textContent;
+            tab.addEventListener('click', () => {
+                choose(i);
+                if (folded()) main.click();
+            });
+            return tab;
+        }), ...main ? [folder] : []);
+        choose(0);
+    }
+    strip.addEventListener('keydown', e => {
+        const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key], many = tabs().length;
+        if (!by || e.target === folder) return;
+        e.stopPropagation();
+        choose((chosen + by + many) % many);
+        tabs()[chosen].focus();
+    });
+    phone.addEventListener('change', arrange);
+    arrange();
+});
+
+/* ---- Full screen ---- */
+
+addEventListener('DOMContentLoaded', () => {
+    if (!('full' in document.body.dataset)) return;
+    const italian = document.documentElement.lang === 'it';
+    let open = null; // { plot, button, back }
+
+    const label = (button, on) => {
+        button.title = on ? italian ? 'Esci da schermo intero' : 'Leave full screen' : italian ? 'Schermo intero' : 'Full screen';
+        button.setAttribute('aria-label', button.title);
+        button.querySelector('use').setAttribute('href', on ? '#i-unfull' : '#i-full');
+    };
+
+    function enter(plot, button) {
+        leave();
+        const bar = document.createElement('div'), back = [];
+        bar.className = 'full-bar';
+        for (const id of (plot.dataset.full || '').split(' ').filter(Boolean)) {
+            const control = document.getElementById(id), part = control.closest('.row') || control, home = document.createComment('');
+            part.before(home);
+            bar.append(part);
+            back.push([part, home]);
+        }
+        if (back.length) plot.append(bar);
+        plot.classList.add('full');
+        document.body.classList.add('has-full');
+        label(button, true);
+        open = { plot, button, bar, back };
+        // iPhones have no real full screen: there the plot still takes the whole page
+        if (document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+        resized();
+    }
+    function leave() {
+        if (!open) return;
+        const { plot, button, bar, back } = open;
+        open = null;
+        for (const [part, home] of back) home.replaceWith(part);
+        bar.remove();
+        plot.classList.remove('full');
+        document.body.classList.remove('has-full');
+        label(button, false);
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        resized();
+    }
+    const resized = () => requestAnimationFrame(() => dispatchEvent(new Event('resize')));
+
+    for (const plot of document.querySelectorAll('.plot-container')) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'icon-btn full-btn';
+        button.innerHTML = '<svg class="ic"><use href="#i-full"></use></svg>';
+        label(button, false);
+        button.addEventListener('click', () => open?.plot === plot ? leave() : enter(plot, button));
+        plot.querySelector('.box-head').append(button);
+    }
+    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) leave(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) leave(); });
+});

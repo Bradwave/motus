@@ -573,6 +573,17 @@ input[type="text"]:focus-visible {
     color: var(--ink);
 }
 
+.empty i {
+    font-style: normal;
+}
+
+/* Without a keyboard, no word about its keys */
+@media (hover: none) {
+    .keys {
+        display: none;
+    }
+}
+
 /* Record: hold to record, so it is the largest button */
 .record {
     display: grid;
