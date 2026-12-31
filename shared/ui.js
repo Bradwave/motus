@@ -1,4 +1,4 @@
-// Shared by Motus 1D and 2D: light and dark, colours for the plots, icons, controls panel, full screen.
+// Shared by Motus 1D and 2D: light and dark, colours for the plots, icons, controls panel.
 // Loaded first thing in the body, so theme and icons are ready before the page is drawn.
 
 const $ = id => document.getElementById(id);
@@ -45,8 +45,6 @@ document.body.insertAdjacentHTML('afterbegin', `
         <symbol id="i-link" class="line" viewBox="0 0 24 24"><path d="M3 5H15V15H3Z"/><path d="M19 9H21V19H9V18"/></symbol>
         <symbol id="i-copy" class="line" viewBox="0 0 24 24"><path d="M8 8H20V20H8Z"/><path d="M4 15V4H15"/></symbol>
         <symbol id="i-check" class="line" viewBox="0 0 24 24"><path d="M4 12.5L10 18L20 6"/></symbol>
-        <symbol id="i-full" class="line" viewBox="0 0 24 24"><path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15"/></symbol>
-        <symbol id="i-unfull" class="line" viewBox="0 0 24 24"><path d="M9 4V9H4M20 9H15V4M15 20V15H20M4 15H9V20"/></symbol>
         <symbol id="i-grid" viewBox="0 -960 960 960"><path fill="currentColor" d="M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm0-60h160v-160H180v160Zm220 0h160v-160H400v160Zm220 0h160v-160H620v160ZM180-400h160v-160H180v160Zm220 0h160v-160H400v160Zm220 0h160v-160H620v160ZM180-620h160v-160H180v160Zm220 0h160v-160H400v160Zm220 0h160v-160H620v160Z"/></symbol>
         <symbol id="i-trace" viewBox="0 -960 960 960"><path fill="currentColor" d="M354-80q-56 0-106-20.5T159-160q-38-38-58.5-87.5T80-354q0-80 41.5-146T232-598q20-42 53-75t77-55q32-71 97.5-111.5T607-880q56 0 105.5 20.5T800-800q38 39 59 88t21 105q0 84-38.5 146.5T728-362q-20 44-52.5 76.5T598-232q-32 71-97.5 111.5T354-80Zm0-60q45 0 86.5-19.5T508-211q-63 7-120.5-12.5T286-286q-44-43-63-101t-12-121q-33 26-52 67.5T140-354q0 45 16 84t46 68q30 29 68.5 45.5T354-140Zm126-127q45 0 86-19t69-52q-63 7-120-13.5T415-416q-44-45-64-102.5T339-639q-40 38-56 73.5T267-480q0 44 16 83t46 69q29 29 68 45t83 16Zm131-129q17 0 34.5-3.5T683-411q21-59 7-116.5T631-630q-42-42-105.5-57T408-683q-5 17-7.5 35t-2.5 41q0 42 16 81t46 70q30 32 69 46t82 14Zm143-54q34-29 50-67t16-90q0-43-16-81.5T758-757q-31-31-69.5-47T607-820q-49 0-89 16.5T446-752q63-7 122 13.5T673-673q46 45 67 102.5T754-450ZM609-608Z"/></symbol>
         <symbol id="i-tangent" viewBox="0 -960 960 960"><path fill="currentColor" d="M752-60q-8 0-17.5-1T716-64L211-172q-42-9-75.5-36T82-276l-2-8q0-8 6.5-14t14.5-6q6 0 10 3t7 8q17 32 43.5 54t57.5 29l23 5 149-101-33-156q-2-12-.5-27.5T366-515l110-175H358l-73 118-51-31 92-147h222q23 0 37.5 13t19.5 24l21 48q21 48 64.5 80t99.5 35v60q-65-2-120-38t-91-93l-85 136 137 110 40 261 53 11q7 2 14 2.5t14 .5q24 0 49-10t45-29q1-1 13-5 9 0 15 6.5t6 15.5q0 4-2 8t-5 6q-26 24-58 36t-63 12Zm-144-67-33-215-136-97 20 160-135 91 284 61Zm39-647q-30 0-51.5-21.5T574-847q0-30 21.5-51.5T647-920q30 0 51.5 21.5T720-847q0 30-21.5 51.5T647-774Z"/></symbol>
@@ -76,15 +74,3 @@ function toggleSidebar(hide) {
     button.title = open ? 'Hide controls' : 'Show controls';
     button.setAttribute('aria-label', button.title);
 }
-
-function toggleFullscreen() {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else document.documentElement.requestFullscreen?.();
-}
-
-// iPhones cannot do it: better no button than one that does nothing
-addEventListener('DOMContentLoaded', () => { if (!document.fullscreenEnabled) $('fullscreen-button')?.remove(); });
-
-document.addEventListener('fullscreenchange', () => {
-    setIcon($('fullscreen-button'), document.fullscreenElement ? 'unfull' : 'full');
-});

@@ -3,37 +3,82 @@
 //   Tabs       on a phone the boxes of the controls become tabs of one panel, always under the plots
 //              and the arrow at the end of the strip folds the panel, to leave all the room to the plots
 //   About      <section class="box" data-about> among the controls opens from a button of the top strip
-//   Loading    the empty boxes are there at once; three squares make a turn, then the boxes fill in time with them
-//   Full       <body data-full> gives each plot a button to fill the screen;
-//              <section class="plot-container" data-full="play-btn terms-slider"> keeps those controls at the bottom
+//   Loading    the empty boxes are there at once; the mark of the app is drawn while the controls fill, then the plots
+//   Large      <body data-large> gives each plot a button to take the place of all the others and of the controls;
+//              <section class="plot-container" data-large="play-btn terms-slider"> keeps those few under it
+//   Full       a button of the top strip gives the app the whole screen
 // The look is in view.css.
+
+const inItalian = () => document.documentElement.lang === 'it';
+
+// A button with an icon, as those of ui.js
+function viewButton(name, title, shape) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'icon-btn ' + name;
+    button.innerHTML = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path/></svg>';
+    viewLabel(button, title, shape);
+    return button;
+}
+function viewLabel(button, title, shape) {
+    button.title = title;
+    button.setAttribute('aria-label', title);
+    button.querySelector('path').setAttribute('d', shape);
+}
 
 /* ---- Loading ---- */
 
 // No fades and no movement: the page has its final shape from the first moment, and is filled one box at a time.
-// The squares are in view.css: each has two beats
+// Meanwhile a line draws the mark of the app where the first plot will be
 {
-    const root = document.documentElement, started = performance.now();
-    const BEAT = 120, TURN = 6 * BEAT; // ms from a box to the next, and for the three squares
-    const LONGEST = 900;               // for all the boxes: if they are many, they go faster
+    const root = document.documentElement, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const BEAT = 60, LONGEST = 400; // ms from a box to the next, and for all of them: if they are many, they go faster
+    const DRAW = 540;               // ms for the mark, as in view.css
     const wait = ms => new Promise(done => setTimeout(done, ms));
     const end = () => root.classList.remove('loading');
     root.classList.add('loading');
     setTimeout(end, 8000); // whatever goes wrong, the page is there
 
+    // As soon as the page has a plot and a logo, well before the scripts are ready
+    let mark = null;
+    const drawn = (async () => {
+        let plot, logo;
+        while (!still && !(plot && logo)) {
+            const known = document.readyState !== 'loading', use = document.querySelector('.topbar .logo use');
+            plot = document.querySelector('main > .plot-container');
+            logo = use && document.querySelector(use.getAttribute('href') + ' g');
+            if (known) break;
+            await wait(10);
+        }
+        if (!plot || !logo) return;
+        mark = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        mark.setAttribute('class', 'app-mark');
+        mark.setAttribute('viewBox', '0 0 64 64');
+        mark.setAttribute('aria-hidden', 'true');
+        mark.innerHTML = `<g>${logo.innerHTML}</g><g class="ink">${logo.innerHTML}</g>`;
+        for (const line of mark.querySelectorAll('.ink *')) line.setAttribute('pathLength', 1);
+        plot.append(mark);
+        await wait(DRAW);
+    })();
+
+    async function fill(boxes) {
+        for (const box of boxes) {
+            box.classList.add('ready');
+            await wait(Math.min(BEAT, LONGEST / boxes.length));
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', async () => {
         await Promise.race([document.fonts?.ready, wait(2500)]); // so the words do not change shape under the eyes
-        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        if (!still) {
             const boxes = [...document.querySelectorAll('.app-container .box, .cards > *')].filter(box => {
                 const { top, height } = box.getBoundingClientRect();
                 return height && top < innerHeight;
             });
-            // The squares are only on the pages with a plot
-            if (document.querySelector('main > .plot-container')) await wait(started + TURN - performance.now());
-            for (const box of boxes) {
-                box.classList.add('ready');
-                await wait(Math.min(BEAT, LONGEST / boxes.length));
-            }
+            await fill(boxes.filter(box => box.closest('.sidebar')));
+            await drawn;
+            mark?.remove();
+            await fill(boxes.filter(box => !box.closest('.sidebar')));
         }
         end();
         for (const box of document.querySelectorAll('.ready')) box.classList.remove('ready');
@@ -123,19 +168,9 @@
 addEventListener('DOMContentLoaded', () => {
     const about = document.querySelector('.sidebar [data-about]'), bar = document.querySelector('.topbar');
     if (!about || !bar) return;
-    const icon = shape => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square">${shape}</svg>`;
-    const make = (name, title, shape) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'icon-btn ' + name;
-        button.title = title;
-        button.setAttribute('aria-label', title);
-        button.innerHTML = icon(shape);
-        return button;
-    };
     const dialog = document.createElement('dialog'), head = document.createElement('div'), title = document.createElement('h2');
-    const open = make('about-btn', 'About', '<circle cx="12" cy="12" r="9"/><path d="M12 11V16.5M12 7.4V7.6"/>');
-    const close = make('close-btn', 'Close', '<path d="M5 5L19 19M19 5L5 19"/>');
+    const open = viewButton('about-btn', 'About', 'M12 3A9 9 0 0 1 12 21A9 9 0 0 1 12 3ZM12 11V16.5M12 7.4V7.6');
+    const close = viewButton('close-btn', 'Close', 'M5 5L19 19M19 5L5 19');
     dialog.className = 'about-box';
     title.textContent = bar.querySelector('h1').textContent;
     title.id = 'about-title';
@@ -252,61 +287,81 @@ addEventListener('DOMContentLoaded', () => {
     });
 });
 
-/* ---- Full screen ---- */
+/* ---- Large plots ---- */
 
+// The top strip stays, and so do the few controls that the plot asks for
 addEventListener('DOMContentLoaded', () => {
-    if (!('full' in document.body.dataset)) return;
-    const italian = document.documentElement.lang === 'it';
-    let open = null; // { plot, button, back }
+    if (!('large' in document.body.dataset)) return;
+    const bar = document.querySelector('.topbar'), controls = document.getElementById('toggle-sidebar-btn');
+    let open = null; // { plot, button, few, back }
 
-    const label = (button, on) => {
-        button.title = on ? italian ? 'Esci da schermo intero' : 'Leave full screen' : italian ? 'Schermo intero' : 'Full screen';
-        button.setAttribute('aria-label', button.title);
-        button.querySelector('use').setAttribute('href', on ? '#i-unfull' : '#i-full');
-    };
+    const label = (button, on) => on
+        ? viewLabel(button, inItalian() ? 'Torna a tutti i grafici' : 'Back to all the plots', 'M20 10H14V4M14 10L20.5 3.5M4 14H10V20M10 14L3.5 20.5')
+        : viewLabel(button, inItalian() ? 'Ingrandisci' : 'Larger', 'M14 4H20V10M20 4L13.5 10.5M10 20H4V14M4 20L10.5 13.5');
+    const resized = () => requestAnimationFrame(() => dispatchEvent(new Event('resize')));
+    const under = () => document.body.style.setProperty('--strip', Math.max(0, bar.getBoundingClientRect().bottom) + 'px');
 
     function enter(plot, button) {
         leave();
-        const bar = document.createElement('div'), back = [];
-        bar.className = 'full-bar';
-        for (const id of (plot.dataset.full || '').split(' ').filter(Boolean)) {
+        const few = document.createElement('div'), back = [];
+        few.className = 'large-bar';
+        for (const id of (plot.dataset.large || '').split(' ').filter(Boolean)) {
             const control = document.getElementById(id), part = control.closest('.row') || control, home = document.createComment('');
             part.before(home);
-            bar.append(part);
+            few.append(part);
             back.push([part, home]);
         }
-        if (back.length) plot.append(bar);
-        plot.classList.add('full');
-        document.body.classList.add('has-full');
+        if (back.length) plot.append(few);
+        under();
+        plot.classList.add('large');
+        document.body.classList.add('has-large');
         label(button, true);
-        open = { plot, button, bar, back };
-        // iPhones have no real full screen: there the plot still takes the whole page
-        if (document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+        open = { plot, button, few, back };
         resized();
     }
     function leave() {
         if (!open) return;
-        const { plot, button, bar, back } = open;
+        const { plot, button, few, back } = open;
         open = null;
         for (const [part, home] of back) home.replaceWith(part);
-        bar.remove();
-        plot.classList.remove('full');
-        document.body.classList.remove('has-full');
+        few.remove();
+        plot.classList.remove('large');
+        document.body.classList.remove('has-large');
         label(button, false);
-        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
         resized();
     }
-    const resized = () => requestAnimationFrame(() => dispatchEvent(new Event('resize')));
 
     for (const plot of document.querySelectorAll('.plot-container')) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'icon-btn full-btn';
-        button.innerHTML = '<svg class="ic"><use href="#i-full"></use></svg>';
+        const button = viewButton('large-btn', '', '');
         label(button, false);
         button.addEventListener('click', () => open?.plot === plot ? leave() : enter(plot, button));
         plot.querySelector('.box-head').append(button);
     }
-    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) leave(); });
+    addEventListener('resize', () => { if (open) under(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) leave(); });
+    // Who asks for all the controls gets them, with all the plots
+    controls?.addEventListener('click', e => {
+        if (!open) return;
+        leave();
+        if (!document.body.classList.contains('sidebar-collapsed')) e.stopImmediatePropagation();
+    }, true);
+});
+
+/* ---- Full screen ---- */
+
+// iPhones cannot do it: better no button than one that does nothing
+addEventListener('DOMContentLoaded', () => {
+    const theme = document.querySelector('.topbar #theme-toggle');
+    if (!theme || !document.querySelector('.app-container') || !document.fullscreenEnabled) return;
+    const button = viewButton('full-btn', '', '');
+    const label = () => document.fullscreenElement
+        ? viewLabel(button, inItalian() ? 'Esci da schermo intero' : 'Leave full screen', 'M9 4V9H4M20 9H15V4M15 20V15H20M4 15H9V20')
+        : viewLabel(button, inItalian() ? 'Schermo intero' : 'Full screen', 'M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15');
+    label();
+    theme.before(button);
+    button.addEventListener('click', () => {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else document.documentElement.requestFullscreen().catch(() => {});
+    });
+    document.addEventListener('fullscreenchange', label);
 });

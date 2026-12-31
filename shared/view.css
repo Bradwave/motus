@@ -1,4 +1,4 @@
-/* With view.js, the same file in stuff, fourier-tools, drawingfourier and motus: fingers, phones, full screen */
+/* With view.js, the same file in stuff, fourier-tools, drawingfourier and motus: loading, fingers, phones, large plots */
 
 button,
 label,
@@ -80,36 +80,52 @@ a {
     visibility: hidden !important;
 }
 
-/* Three squares take turns, until the plot is filled: 0.24 s each, two beats of view.js */
-.loading main > .plot-container:first-of-type:not(.ready)::after {
-    content: "";
+/* The mark of the app, in outline, and a line that draws it. If there is still something to wait for, it starts again */
+.app-mark {
     position: absolute;
-    top: calc(50% - 4px);
-    left: calc(50% - 4px);
-    width: 8px;
-    height: 8px;
-    animation: turns 0.72s steps(1) infinite;
+    top: calc(50% - 2.75rem);
+    left: calc(50% - 2.75rem);
+    width: 5.5rem;
+    height: 5.5rem;
+    overflow: visible;
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 2.2;
+    stroke-linejoin: round;
+    pointer-events: none;
+}
+
+.app-mark * {
+    fill: none;
+    stroke-width: inherit;
+}
+
+.loading .app-container .plot-container:not(.ready) > .app-mark,
+.loading .app-container .plot-container:not(.ready) > .app-mark * {
+    visibility: visible !important;
+}
+
+.app-mark .ink {
+    stroke: var(--accent);
+}
+
+.app-mark .ink * {
+    stroke-dasharray: 1;
+    animation: draw-mark 0.54s ease-in-out both, draw-mark 1.6s ease-in-out 1.4s infinite;
+}
+
+@keyframes draw-mark {
+    from {
+        stroke-dashoffset: 1;
+    }
+
+    to {
+        stroke-dashoffset: 0;
+    }
 }
 
 .loading main > .plot-container {
     position: relative;
-}
-
-@keyframes turns {
-    0% {
-        background: var(--border);
-        box-shadow: -14px 0 var(--accent), 14px 0 var(--border);
-    }
-
-    33.3% {
-        background: var(--accent);
-        box-shadow: -14px 0 var(--border), 14px 0 var(--border);
-    }
-
-    66.6%, 100% {
-        background: var(--border);
-        box-shadow: -14px 0 var(--border), 14px 0 var(--accent);
-    }
 }
 
 /* ---- The button that hides the controls has its name, where there is room ---- */
@@ -397,33 +413,44 @@ a {
     }
 }
 
-/* ---- Full screen ---- */
+/* ---- Large plots: under the top strip, over all the rest ---- */
 
-.plot-container.full {
+.plot-container.large {
     position: fixed;
-    inset: 0;
+    inset: calc(var(--strip) + var(--gap)) calc(var(--gap) + env(safe-area-inset-right)) calc(var(--gap) + env(safe-area-inset-bottom)) calc(var(--gap) + env(safe-area-inset-left));
     z-index: 30;
-    border: 0;
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     background: var(--bg);
 }
 
-.has-full {
+.has-large {
     overflow: hidden;
 }
 
-.plot-container.full .plot-body {
+.has-large .app-container {
+    visibility: hidden;
+}
+
+.has-large .plot-container.large {
+    visibility: visible;
+}
+
+/* The controls are not there, whatever the button says */
+.has-large .topbar #toggle-sidebar-btn {
+    color: var(--muted);
+}
+
+.plot-container.large .plot-body {
     flex: 1;
     height: auto;
     max-height: none;
 }
 
-.plot-container.full .picture-btn {
+.plot-container.large .picture-btn {
     display: inline-flex;
     opacity: 1;
 }
 
-.full-bar {
+.large-bar {
     display: flex;
     flex: none;
     flex-wrap: wrap;
@@ -434,34 +461,34 @@ a {
     border-top: 1px solid var(--border);
 }
 
-.full-bar .icon-btn,
-.full-bar .btn {
+.large-bar .icon-btn,
+.large-bar .btn {
     flex: none;
     width: 2.4rem;
     height: 2.4rem;
 }
 
-.only-full {
+.only-large {
     display: none;
 }
 
-.full-bar .only-full {
+.large-bar .only-large {
     display: inline-flex;
 }
 
 /* A small plot can be the control of a large one */
-.plot-container.full .full-bar .plot-body {
+.plot-container.large .large-bar .plot-body {
     flex: 0 0 100%;
     height: clamp(5rem, 18dvh, 9rem);
 }
 
-.full-bar .row {
+.large-bar .row {
     flex: 1 1 13.5rem;
-    grid-template-columns: auto minmax(0, 1fr) 3rem;
+    grid-template-columns: auto minmax(0, 1fr) minmax(3rem, auto);
     max-width: 26rem;
     padding-inline: 0.4rem;
 }
 
-.full-bar .row.playing {
+.large-bar .row.playing {
     grid-template-columns: auto minmax(0, 1fr) 3.2rem auto;
 }
