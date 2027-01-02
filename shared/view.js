@@ -94,7 +94,7 @@ const { inDots, boxInDots } = (() => {
         requestAnimationFrame(next);
     });
 
-    function inDots(source, time = 550) {
+    function inDots(source, time = 440) {
         const { width, height } = source.getBoundingClientRect();
         if (!source.width || !source.height) return Promise.resolve();
         return print({ left: source.offsetLeft, top: source.offsetTop, width, height }, time, false,
@@ -102,7 +102,7 @@ const { inDots, boxInDots } = (() => {
     }
 
     // The title is there from the beginning. The ink is where the controls and the words will be
-    function boxInDots(box, time = 550) {
+    function boxInDots(box, time = 440) {
         const edge = box.getBoundingClientRect(), x = edge.left + box.clientLeft, head = box.querySelector(':scope > .box-head');
         const y = head?.offsetHeight ? head.getBoundingClientRect().bottom : edge.top + box.clientTop, bottom = Math.min(edge.top + box.clientTop + box.scrollHeight, innerHeight);
         return print({ left: 0, top: y - edge.top - box.clientTop, width: box.clientWidth, height: bottom - y }, time, true, (ctx, colour) => {
@@ -141,9 +141,9 @@ function printFigures(canvases) {
 // a line draws the mark of the app where the first plot will be
 {
     const root = document.documentElement, still = noMotion.matches;
-    const DRAW = 780;               // ms for the mark
-    const CONTROLS = 850;           // ms for all the controls, which are printed one after the other
-    const STEP = 170, OTHERS = 800; // ms from a plot or a card to the next, and at most for all of them
+    const DRAW = 640;               // ms for the mark
+    const CONTROLS = 700;           // ms for all the controls, which are printed one after the other
+    const STEP = 140, OTHERS = 660; // ms from a plot or a card to the next, and at most for all of them
     const wait = ms => new Promise(done => setTimeout(done, ms));
     const end = () => root.classList.remove('loading');
     root.classList.add('loading');
